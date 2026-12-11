@@ -492,9 +492,6 @@ drawCover(ctx, camV, camRect.x, camRect.y, camRect.w, camRect.h, true);
 };
 /* عند التبديل: الشاشة تختفي خالص لما الكاميرا تكبر (مفيش PiP صغيرة للشاشة) */
 if (e < 0.5) { drawScreen(); drawCam(); } else { drawCam(); }
-if (e >= 0.5 && screenV) {
-drawPipFrame(ctx, screenRect.x, screenRect.y, screenRect.w, screenRect.h);
-}
 /* نصين التبديل: بيتحركوا برّه شمال و يمين و بيكشفوا اللي تحتيهم */
 if (COMP.swapAt) {
 const dur = SWAP_HALVES.ms || 330;
