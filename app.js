@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -879,6 +879,27 @@ try { renderFolderPage(); renderFolders(); } catch (e) {}
 toast('اللقطة اتحفظت في الملفات (' + Math.round(blob.size / 1024) + ' كيلو).', 5000);
 }, 'image/png');
 }
+async function tryDevices(attempts, first) {
+for (let i = 0; i < attempts; i++) {
+try {
+const probe = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+probe.getTracks().forEach(t => t.stop());
+await openDevices();
+if (!first || i > 0) toast('الأجهزة جاهزة.', 2500);
+return true;
+} catch (e) {
+setStatus('محتاج إذن الكاميرا و المايك', 'bad');
+if (i === 0 && first) { toast(explain(e), 6000); try { await listDevices(); } catch (_) {} }
+if (i < attempts - 1) await new Promise(r => setTimeout(r, 2000));
+}
+}
+return false;
+}
+async function retryDevicesNow() {
+toast('بحاول أفتح الأجهزة…', 3000);
+const ok = await tryDevices(1, false);
+if (!ok) toast('لسه مش قادر أفتح الأجهزة. اتأكد من إذن الكاميرا و المايك من أيقونة القفل جنب العنوان.', 8000);
+}
 function renderVideoRow(t) {
 const row = document.getElementById('thumbs');
 if (!row) return;
@@ -1292,6 +1313,7 @@ await openDevices();
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
 if (el.pauseBtn) el.pauseBtn.addEventListener('click', togglePause);
 if (el.shotBtn) el.shotBtn.addEventListener('click', takeShot);
+if (el.retryDev) el.retryDev.addEventListener('click', retryDevicesNow);
 if (el.toastUndo) el.toastUndo.addEventListener('click', undoDelete);
 if (el.delYes) el.delYes.addEventListener('click', () => { const id = DEL_TARGET; DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} if (id) deleteTake(id); });
 if (el.delNo) el.delNo.addEventListener('click', () => { DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} });
@@ -1544,16 +1566,8 @@ renderFolders();
 updateUsage();
 checkRecovery();
 await listDevices();
-// نظهر إذن الأجهزة من غير ما نسجل
-try {
-const probe = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
-probe.getTracks().forEach(t => t.stop());
-await openDevices();
-} catch (e) {
-setStatus('محتاج إذن الكاميرا و المايك', 'bad');
-toast(explain(e), 6000);
-await listDevices();
-}
+// نظهر إذن الأجهزة من غير ما نسجل — بنحاول كذا مرة أول ١٢ ثانية
+await tryDevices(6, true);
 if (S.takes.length) selectTake(S.takes[0].id);
 else { clearTimelineCanvas(); el.ruler.innerHTML = ''; }
 el.stopBtn.disabled = true;
