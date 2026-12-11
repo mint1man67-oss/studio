@@ -477,7 +477,8 @@ drawPipFrame(ctx, camRect.x, camRect.y, camRect.w, camRect.h);
 drawCover(ctx, camV, camRect.x, camRect.y, camRect.w, camRect.h, true);
 }
 };
-if (e < 0.5) { drawScreen(); drawCam(); } else { drawCam(); drawScreen(); }
+/* عند التبديل: الشاشة تختفي خالص لما الكاميرا تكبر (مفيش PiP صغيرة للشاشة) */
+if (e < 0.5) { drawScreen(); drawCam(); } else { drawCam(); }
 if (e >= 0.5 && screenV) {
 drawPipFrame(ctx, screenRect.x, screenRect.y, screenRect.w, screenRect.h);
 }
