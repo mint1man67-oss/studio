@@ -349,7 +349,7 @@
     if (!list.length) return toast('مفيش ملفات فيديو أو صور أو صوت في اللي رميته', true);
     let done = 0;
     saveState('بيضيف ملفات…', 'work');
-    const fid = folderId || (S.folder !== 'all' ? S.folder : null);
+    const fid = folderId || (S.folder !== 'all' && S.folder !== 'studio' ? S.folder : null);
     const jobs = list.map((file) => {
       const kind = kindOf(file);
       return probe(file, kind).then((info) => {
@@ -364,8 +364,11 @@
       }).catch(() => {});
     });
     return Promise.all(jobs).then(() => {
-      renderAssets(); renderFolders(); queueSave();
-      toast(done + ' ملف اتضاف للمكتبة');
+      if (fid) S.folder = fid;
+      else if (S.folder === 'studio') S.folder = 'all';
+      renderFolders(); renderAssets(); queueSave();
+      const fname = S.folder === 'all' ? 'الكل' : ((S.folders.find((f) => f.id === S.folder) || {}).name || 'الكل');
+      toast(done + ' ملف اتضاف للمكتبة — في تاب «' + fname + '»');
       if (S.folder !== 'all' && fid && S.folder !== fid) { /* stay */ }
     });
   }
@@ -831,7 +834,15 @@
     } else {
       targets = allClips().filter((x) => t > x.clip.start + MIN_CLIP && t < clipEnd(x.clip) - MIN_CLIP);
     }
-    if (!targets.length) return toast('حط المؤشر جوه مقطع عشان تقسمه', true);
+    if (!targets.length) {
+      const at = S.playhead;
+      const under = allClips().filter((x) => at > x.clip.start + MIN_CLIP && at < clipEnd(x.clip) - MIN_CLIP);
+      if (under.length) targets = under;
+      else {
+        const onEdge = allClips().some((x) => Math.abs(at - x.clip.start) < 0.06 || Math.abs(at - clipEnd(x.clip)) < 0.06);
+        return toast(onEdge ? 'المؤشر على حد مقطع — حرّكه لجوه و دوس تقسيم' : 'حط المؤشر جوه مقطع عشان تقسمه', true);
+      }
+    }
     pushUndo();
     targets.forEach(({ track, clip }) => {
       const d1 = round3(t - clip.start);
@@ -1852,7 +1863,7 @@
 
   // ============================================================ resizable layout
   const LAY_KEY = 'ed-layout';
-  const LAY_DEF = { lib: 280, ins: 236, tl: 330 };
+  const LAY_DEF = { lib: 280, ins: 236, tl: 380 };
   function layGet() {
     try { return Object.assign({}, LAY_DEF, JSON.parse(localStorage.getItem(LAY_KEY) || '{}')); }
     catch (e) { return Object.assign({}, LAY_DEF); }
