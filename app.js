@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), gridBtn: $('#gridBtn'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -997,6 +997,7 @@ if (vph) { vph.style.display = 'block'; vph.style.right = (frac * 100) + '%'; }
 /* ---------- التشغيل ---------- */
 function currentPlayTime() {
 if (!S.playing) return S.view.playhead || 0;
+/* سرعة التشغيل */
 return S.playFrom + (performance.now() - S.playStart) / 1000;
 }
 function setPlayIcon(playing) {
@@ -1013,7 +1014,7 @@ const take = getSelected();
 if (!take) return toast('اختار تيك الأول من القائمة.');
 const lo = take.trim ? take.trim.a : 0, hi = take.trim ? take.trim.b : take.duration;
 let from = S.view.playhead && S.view.playhead > lo + 0.02 && S.view.playhead < hi - 0.05 ? S.view.playhead : lo;
-S.playing = true; S.playFrom = from; S.playStart = performance.now();
+S.playing = true; S.playFrom = from; S.playStart = performance.now(); S.speed = Number(S.speed || 1) || 1;
 setPlayIcon(true);
 if (take.videoBlob) {
 el.video.srcObject = null;
@@ -1021,10 +1022,12 @@ el.video.src = URL.createObjectURL(take.videoBlob);
 el.video.muted = false;          // الفيديو بقى جواه صوت المايك
 el.video.loop = false;
 el.video.currentTime = from;
+try { el.video.playbackRate = Number(S.speed || 1) || 1; } catch (e) {}
 el.video.play().catch(() => {});
 S.videoPlaying = true;
 } else if (take.audioBlob) {
 const a = new Audio(URL.createObjectURL(take.audioBlob));
+try { a.playbackRate = Number(S.speed || 1) || 1; } catch (e) {}
 a.currentTime = from;
 S.audioEl = a;
 a.play().catch(() => {});
@@ -1232,6 +1235,21 @@ await openDevices();
 }));
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
 if (el.pauseBtn) el.pauseBtn.addEventListener('click', togglePause);
+if (el.gridBtn) el.gridBtn.addEventListener('click', () => {
+const on = !el.gridOv.classList.contains('show');
+el.gridOv.classList.toggle('show', on);
+el.gridBtn.classList.toggle('on', on);
+el.gridBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+});
+if (el.spdSel) el.spdSel.addEventListener('change', () => {
+S.speed = Number(el.spdSel.value) || 1;
+try { localStorage.setItem('speed', String(S.speed)); } catch (e) {}
+if (S.playing) { const at = currentPlayTime(); stopPlayback(); S.view.playhead = at; togglePlay(); }
+});
+if (el.nameTpl) {
+try { el.nameTpl.value = localStorage.getItem('name_tpl') || ''; } catch (e) {}
+el.nameTpl.addEventListener('input', () => { try { localStorage.setItem('name_tpl', el.nameTpl.value); } catch (e) {} });
+}
 if (el.recovYes) el.recovYes.addEventListener('click', () => { const r = PENDING_RECOVERY; try { el.recovDlg.close(); } catch (e) {} PENDING_RECOVERY = null; if (r) restoreRecovery(r); });
 if (el.recovNo) el.recovNo.addEventListener('click', () => { try { el.recovDlg.close(); } catch (e) {} PENDING_RECOVERY = null; recovClear(); toast('مسحت التسجيل القديم.'); });
 const zb = document.getElementById('camZoomBtn');
@@ -1436,7 +1454,8 @@ bind();
 sizeCanvas();
 window.addEventListener('resize', refitCanvas);
 try {
-const ro = new ResizeObserver(() => refitCanvas());
+let roPending = false;
+const ro = new ResizeObserver(() => { if (roPending) return; roPending = true; requestAnimationFrame(() => { roPending = false; refitCanvas(); }); });
 [el.aud, el.stage].forEach(n => n && ro.observe(n));
 } catch (e) {}
 S.format = localStorage.getItem('fmt') || 'webm';
@@ -1445,6 +1464,8 @@ S.screenMic = localStorage.getItem('screen_mic') !== '0';
 S.pipCorner = localStorage.getItem('pip_corner') || 'br';
 S.quality = localStorage.getItem('quality') || 'max';
 S.fps = Number(localStorage.getItem('fps') || 30) || 30;
+S.speed = Number(localStorage.getItem('speed') || 1) || 1;
+if (el.spdSel) el.spdSel.value = String(S.speed);
 S.pipSwap = localStorage.getItem('pip_swap') === '1';
 setTimeout(syncZoomBtn, 0);
 COMP.target = S.pipSwap ? 1 : 0; COMP.t = COMP.target;
@@ -1625,7 +1646,14 @@ setTimeout(() => { if (ghReady()) { setProgress(0, GH.repo); } }, 2500);
 /* ---------- الأسماء ---------- */
 function stampName(d) {
 const p = (n) => String(n).padStart(2, '0');
-return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + '-' + p(d.getMinutes());
+const def = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + '-' + p(d.getMinutes());
+let tpl = '';
+try { tpl = localStorage.getItem('name_tpl') || ''; } catch (e) {}
+if (!tpl.trim()) return def;
+const date = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+const time = p(d.getHours()) + '-' + p(d.getMinutes());
+const out = tpl.replace(/\{date\}/g, date).replace(/\{time\}/g, time).replace(/\{yyyy\}/g, String(d.getFullYear())).replace(/\{mm\}/g, p(d.getMonth() + 1)).replace(/\{dd\}/g, p(d.getDate())).replace(/\{hh\}/g, p(d.getHours())).replace(/\{min\}/g, p(d.getMinutes())).trim();
+return safeName(out) || def;
 }
 function safeName(n) {
 return String(n || 'take').trim().replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'take';
@@ -2086,7 +2114,7 @@ if (t.videoBlob) {
 try {
 const sliced = sliceWebm(await t.videoBlob.arrayBuffer(), a, b);
 if (sliced && sliced.size > 1000 && await verifyVideo(sliced)) video = sliced;
-else { const re = await reencodeVideo(t, a, b, () => {}); if (re && re.size > 1000) video = re; }
+else { const re = await reencodeVideo(t, a, b, (p) => { const pc = Math.round(p * 100); if (pc % 10 === 0) toast('بيقص الفيديو ' + pc + '٪', 1500); }); if (re && re.size > 1000) video = re; }
 } catch (e) {}
 if (!video) return toast('مش قادر أقص الفيديو ده. جرّب تصدّر المقطع من غير قص.', 6000);
 }
