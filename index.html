@@ -308,16 +308,21 @@
 
   /* تبويب المونتاج: بيفتح صفحة المحرر editor.html (محرر منفصل) */
   var de = document.getElementById('drawerEditor');
+  var miniT = 0;
+  function miniToast(msg, ms){
+    var box = document.getElementById('toast');
+    if (!box) { alert(msg); return; }
+    box.textContent = msg; box.classList.add('show');
+    clearTimeout(miniT);
+    miniT = setTimeout(function(){ box.classList.remove('show'); }, ms || 5000);
+  }
   if (de) de.addEventListener('click', function(ev){
-    var go = function(ok){
-      if (!ok) { ev.preventDefault(); var t = window.toast; if (t) t('محرر المونتاج لسه بيتجهز. جرّب تاني بعد شوية.', 6000); }
-    };
-    if (!window.fetch) return;
     ev.preventDefault();
+    if (!window.fetch) { location.href = 'editor.html'; return; }
     fetch('editor.html', {method:'GET', cache:'no-store'}).then(function(r){
-      if (r.ok) location.href = 'editor.html';
-      else go(false);
-    }).catch(function(){ go(false); });
+      if (r.ok) { location.href = 'editor.html'; }
+      else { miniToast('محرر المونتاج لسه بيتجهز. جرّب تاني بعد شوية.', 6000); }
+    }).catch(function(){ miniToast('محرر المونتاج لسه بيتجهز. جرّب تاني بعد شوية.', 6000); });
   });
 
   var pick = document.getElementById('srcPickScreen');
