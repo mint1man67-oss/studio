@@ -93,7 +93,8 @@ S.camId = el.camSel.value; S.micId = el.micSel.value;
 function constraints() {
 const q = S.quality || 'max';
 const hh = q === 'max' ? 1080 : Number(q);
-const v = { width: { ideal: Math.round(hh * 16 / 9) }, height: { ideal: hh }, frameRate: { ideal: 30 } };
+const fps = Number(S.fps || 30);
+const v = { width: { ideal: Math.round(hh * 16 / 9) }, height: { ideal: hh }, frameRate: { ideal: fps, max: fps } };
 if (S.camId) v.deviceId = { exact: S.camId };
 const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
 if (S.micId) a.deviceId = { exact: S.micId };
@@ -952,7 +953,36 @@ await openDevices();
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
 el.stopBtn.addEventListener('click', stopRecording);
 el.playBtn.addEventListener('click', togglePlay);
-if (el.qualSel) el.qualSel.addEventListener('change', () => { S.quality = el.qualSel.value; openDevices(); });
+if (el.qualSel) el.qualSel.addEventListener('change', () => { S.quality = el.qualSel.value; localStorage.setItem('quality', S.quality); openDevices(); });
+if (el.qualSel) el.qualSel.value = S.quality || 'max';
+const fpsSel = document.getElementById('fpsSel');
+if (fpsSel) {
+fpsSel.value = String(S.fps || 30);
+fpsSel.addEventListener('change', () => {
+S.fps = Number(fpsSel.value) || 30;
+localStorage.setItem('fps', String(S.fps));
+toast('سرعة الإطارات: ' + S.fps + ' fps');
+openDevices();
+});
+}
+const cornerPick = document.getElementById('cornerPick');
+const markCorner = () => {
+if (!cornerPick) return;
+cornerPick.querySelectorAll('button[data-corner]').forEach(b => b.classList.toggle('on', b.dataset.corner === (S.pipCorner || 'br')));
+};
+if (cornerPick) {
+cornerPick.addEventListener('click', (ev) => {
+const b = ev.target.closest('button[data-corner]');
+if (!b) return;
+S.pipCorner = b.dataset.corner;
+COMP.free = null;
+localStorage.setItem('pip_corner', S.pipCorner);
+markCorner();
+toast('مكان الكاميرا اتغير.');
+});
+markCorner();
+}
+window.__markCorner = markCorner;
 if (el.waySel) {
 S.uploadWay = 'github';
 el.waySel.value = S.uploadWay;
@@ -997,6 +1027,7 @@ const sz = compSize();
 if (moved && COMP.free) {
 S.pipCorner = nearestCorner(COMP.free.x, COMP.free.y, sz.w, sz.h, pipSide(sz.w, sz.h));
 localStorage.setItem('pip_corner', S.pipCorner);
+if (window.__markCorner) window.__markCorner();
 }
 COMP.free = null;
 };
@@ -1123,6 +1154,8 @@ S.format = localStorage.getItem('fmt') || 'webm';
 S.countdown = Number(localStorage.getItem('countdown') || 0);
 S.screenMic = localStorage.getItem('screen_mic') !== '0';
 S.pipCorner = localStorage.getItem('pip_corner') || 'br';
+S.quality = localStorage.getItem('quality') || 'max';
+S.fps = Number(localStorage.getItem('fps') || 30) || 30;
 S.pipSwap = localStorage.getItem('pip_swap') === '1';
 COMP.target = S.pipSwap ? 1 : 0; COMP.t = COMP.target;
 const sl2 = document.getElementById('swapLbl'); if (sl2) sl2.textContent = S.pipSwap ? 'شاشة كبيرة' : 'كاميرا كبيرة';
