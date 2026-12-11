@@ -199,6 +199,19 @@ seg.className = on ? (i >= el.lv.length - 2 ? 'warn' : 'on') : '';
 });
 }
 let silentSince = 0, lastWarn = 0;
+function micLabelNow() {
+try {
+const sel = document.getElementById('micSel');
+if (sel && sel.selectedIndex >= 0) return (sel.options[sel.selectedIndex].textContent || '');
+} catch (e) {}
+return '';
+}
+function micHintText() {
+const lb = micLabelNow();
+if (/WO ?Mic/i.test(lb)) return 'المايك مش واصل صوت. أنت مختار WO Mic: افتح تطبيق WO Mic على الموبايل و اعمله Connect، أو اختار مايك تاني من الإعدادات.';
+if (lb) return 'المايك مش واصل صوت. اتأكد إن «' + lb + '» متوصل و مش مكتوم، أو اختار مايك تاني من الإعدادات.';
+return 'المايك مش واصل صوت. اتأكد إنه متوصل و مش مكتوم.';
+}
 function trackSilence(rms) {
 const hasMic = !!(S.micStream && S.micStream.getAudioTracks().length);
 if (!hasMic) {
@@ -210,7 +223,7 @@ const now = performance.now();
 if (quiet) { if (!silentSince) silentSince = now; }
 else silentSince = 0;
 const longQuiet = silentSince && (now - silentSince > 1400);
-if (el.silence) el.silence.classList.toggle('show', !!longQuiet);
+if (el.silence) { el.silence.textContent = micHintText(); el.silence.classList.toggle('show', !!longQuiet); }
 if (longQuiet && now - lastWarn > 15000) {
 lastWarn = now;
 setStatus('المايك مش واصل صوت', 'bad');
@@ -338,7 +351,7 @@ function ensureComp() {
 if (COMP.cv) return;
 COMP.cv = document.getElementById('compCanvas');
 if (!COMP.cv) return;
-COMP.ctx = COMP.cv.getContext('2d');
+COMP.ctx = COMP.cv.getContext('2d', { colorSpace: 'srgb', alpha: false });
 }
 function compSize() {
 const st = S.screenStream && S.screenStream.getVideoTracks()[0];
@@ -419,6 +432,8 @@ if (!COMP.cv || !COMP.ctx) return;
 const sz = compSize(), W = sz.w, H = sz.h;
 if (COMP.cv.width !== W || COMP.cv.height !== H) { COMP.cv.width = W; COMP.cv.height = H; }
 const ctx = COMP.ctx;
+ctx.globalCompositeOperation = 'source-over';
+ctx.globalAlpha = 1;
 ctx.fillStyle = '#000';
 ctx.fillRect(0, 0, W, H);
 const screenV = S.screenPreviewEl;
