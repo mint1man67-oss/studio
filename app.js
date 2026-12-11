@@ -568,6 +568,17 @@ window.__swapDbg = { on: S.pipSwap, at: COMP.swapAt, l: !!COMP.swapLeft, r: !!CO
 const lbl = document.getElementById('swapLbl');
 if (lbl) lbl.textContent = on ? 'شاشة كبيرة' : 'كاميرا كبيرة';
 localStorage.setItem('pip_swap', on ? '1' : '0');
+syncZoomBtn();
+}
+/* زرار تكبير الكاميرا: بيبدّل بين كاميرا كبيرة و كاميرا صغيرة */
+function syncZoomBtn() {
+const zb = document.getElementById('camZoomBtn');
+if (!zb) return;
+zb.classList.toggle('on', !!S.pipSwap);
+zb.setAttribute('aria-pressed', S.pipSwap ? 'true' : 'false');
+zb.title = S.pipSwap ? 'رجّع الكاميرا صغيرة' : 'كبّر الكاميرا';
+const l = zb.querySelector('.zlabel');
+if (l) l.textContent = S.pipSwap ? 'كاميرا صغيرة' : 'تكبير الكاميرا';
 }
 /* ---------- التسجيل ---------- */
 function pickMime(kind) {
@@ -998,6 +1009,11 @@ applyMode();
 await openDevices();
 }));
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
+const zb = document.getElementById('camZoomBtn');
+if (zb) zb.addEventListener('click', () => {
+if (!S.screenStream) { toast('التكبير بيشتغل لما تكون مشارك الشاشة. اختار الشاشة الأول (زرار اختار الشاشة).', 5200); return; }
+setSwap(!S.pipSwap);
+});
 el.stopBtn.addEventListener('click', stopRecording);
 el.playBtn.addEventListener('click', togglePlay);
 if (el.qualSel) el.qualSel.addEventListener('change', () => { S.quality = el.qualSel.value; localStorage.setItem('quality', S.quality); openDevices(); });
@@ -1205,6 +1221,7 @@ S.pipCorner = localStorage.getItem('pip_corner') || 'br';
 S.quality = localStorage.getItem('quality') || 'max';
 S.fps = Number(localStorage.getItem('fps') || 30) || 30;
 S.pipSwap = localStorage.getItem('pip_swap') === '1';
+setTimeout(syncZoomBtn, 0);
 COMP.target = S.pipSwap ? 1 : 0; COMP.t = COMP.target;
 const sl2 = document.getElementById('swapLbl'); if (sl2) sl2.textContent = S.pipSwap ? 'شاشة كبيرة' : 'كاميرا كبيرة';
 const smc = document.getElementById('screenMic');
