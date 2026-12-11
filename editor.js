@@ -51,7 +51,9 @@
     expModal: $('#expModal'), expRes: $('#expRes'), expBar: $('#expBar'), expTxt: $('#expTxt'),
     expBtn: $('#expBtn'), expClose: $('#expClose'), expRatio: $('#expRatio'),
     timeline: $('.timeline'), vsplit: $('#vsplit'), hsplitL: $('#hsplitL'), hsplitR: $('#hsplitR'),
-    layReset: $('#layReset'), insHead: $('#insHead'), insClose: $('#insClose'), insBtn: $('#insBtn'),
+    layReset: $('#layReset'), tcNow: $('#tcNow'), zVal: $('#zVal'), zFit: $('#zFit'),
+    toolSelect: $('#toolSelect'), toolRazor: $('#toolRazor'),
+    setIn: $('#setIn'), setOut: $('#setOut'), clearInOut: $('#clearInOut'), insHead: $('#insHead'), insClose: $('#insClose'), insBtn: $('#insBtn'),
     pzIn: $('#pzIn'), pzOut: $('#pzOut'), pzFit: $('#pzFit'), pzRange: $('#pzRange'), pzVal: $('#pzVal'), pzFs: $('#pzFs')
   };
 
@@ -100,7 +102,7 @@
     folder: 'all', assets: [], folders: [],
     urls: new Map(), els: new Map(), imgs: new Map(),
     hist: { undo: [], redo: [] }, saveT: 0, lastTs: 0, raf: 0,
-    drag: null, ready: false, playhead: 0, inited: false, studioAssets: [], pzoom: 'fit', exporting: false
+    drag: null, ready: false, playhead: 0, inited: false, studioAssets: [], pzoom: 'fit', exporting: false, tool: 'select'
   };
 
   // ============================================================ project model
@@ -472,32 +474,66 @@
     D.tDur.textContent = fmt(dur());
     D.resChip.textContent = RATIOS[S.proj.ratio].w + '×' + RATIOS[S.proj.ratio].h;
   }
+  function trackLabel(t, i) {
+    const same = S.proj.tracks.filter((x) => x.kind === t.kind);
+    const idx = same.indexOf(t) + 1;
+    const pre = t.kind === 'video' ? 'V' : t.kind === 'image' ? 'V' : t.kind === 'text' ? 'T' : 'A';
+    return pre + (t.kind === 'image' ? (same.length + idx) : idx);
+  }
   function renderHeads() {
-    D.headcol.innerHTML = '<div class="headspacer"></div>' + S.proj.tracks.map((t) =>
-      '<div class="thead" title="' + esc(t.name) + '">' + ICON[t.kind] +
-      '<span class="tk"><b>' + esc(t.name) + '</b><i>' + KINDNAME[t.kind] + '</i></span>' +
-      '<span class="cnt">' + t.clips.length + '</span></div>'
-    ).join('');
+    D.headcol.innerHTML = '<div class="headspacer"></div>' + S.proj.tracks.map((t, i) => {
+      const isAudio = t.kind === 'audio';
+      return '<div class="thead' + (t.lock ? ' locked' : '') + '" title="' + esc(t.name) + '">' +
+        '<div class="tname">' + ICON[t.kind] + '<b>' + trackLabel(t, i) + '</b><span style="color:#6f7787;font-weight:400">' + esc(t.name) + '</span></div>' +
+        '<div class="tbtns">' +
+        '<button class="tbtn2' + (t.hide ? ' on warn' : '') + '" data-tact="hide" data-tid="' + t.id + '" title="إخفاء">◉</button>' +
+        '<button class="tbtn2' + (t.lock ? ' on warn' : '') + '" data-tact="lock" data-tid="' + t.id + '" title="قفل">🔒</button>' +
+        (isAudio ? '<button class="tbtn2' + (t.mute ? ' on warn' : '') + '" data-tact="mute" data-tid="' + t.id + '" title="كتم">M</button>' +
+          '<button class="tbtn2' + (t.solo ? ' on' : '') + '" data-tact="solo" data-tid="' + t.id + '" title="سولو">S</button>' : '') +
+        '</div></div>';
+    }).join('');
+    D.headcol.querySelectorAll('[data-tact]').forEach((b) => b.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = trackById(b.dataset.tid);
+      if (!t) return;
+      const act = b.dataset.tact;
+      pushUndo();
+      if (act === 'hide') t.hide = !t.hide;
+      else if (act === 'lock') t.lock = !t.lock;
+      else if (act === 'mute') t.mute = !t.mute;
+      else if (act === 'solo') { const on = !t.solo; S.proj.tracks.forEach((x) => { x.solo = false; }); t.solo = on; }
+      renderAll(); queueSave();
+    }));
+  }
+  function fmtTC(t) {
+    t = Math.max(0, t || 0);
+    const m = Math.floor(t / 60), s2 = Math.floor(t % 60), f = Math.floor((t % 1) * 30);
+    return String(m).padStart(2, '0') + ':' + String(s2).padStart(2, '0') + ':' + String(f).padStart(2, '0');
   }
   function renderRuler() {
     const W = tlWidth();
     const steps = [0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
     let step = steps[steps.length - 1];
-    for (const s of steps) { if (s * S.px >= 66) { step = s; break; } }
+    for (const s2 of steps) { if (s2 * S.px >= 78) { step = s2; break; } }
     let html = '';
     for (let t = 0; t * S.px <= W; t = round3(t + step)) {
       const x = Math.round(t * S.px);
       const major = Math.abs((t / step) % 5) < 0.001;
       html += '<div class="tick' + (major ? ' major' : '') + '" style="left:' + x + 'px"></div>';
-      if (major || step * S.px >= 66) {
-        html += '<div class="lbl" style="left:' + x + 'px">' + fmtShort(t) + '</div>';
+      if (major || step * S.px >= 78) {
+        html += '<div class="lbl" style="left:' + x + 'px">' + fmtTC(t) + '</div>';
       }
     }
+    if (S.proj.in != null && S.proj.out != null && S.proj.out > S.proj.in) {
+      html += '<div class="markarea" style="left:' + (S.proj.in * S.px) + 'px;width:' + ((S.proj.out - S.proj.in) * S.px) + 'px"></div>';
+    }
+    if (S.proj.in != null) html += '<div class="mark" style="left:' + (S.proj.in * S.px) + 'px"></div>';
+    if (S.proj.out != null) html += '<div class="mark" style="left:' + (S.proj.out * S.px) + 'px"></div>';
     D.ruler.innerHTML = html;
   }
   function renderLanes() {
     D.lanes.innerHTML = S.proj.tracks.map((t) =>
-      '<div class="lane" data-tid="' + t.id + '" data-kind="' + t.kind + '">' +
+      '<div class="lane' + (t.lock ? ' locked' : '') + (t.hide ? ' hidden' : '') + '" data-tid="' + t.id + '" data-kind="' + t.kind + '">' +
       t.clips.map((c) => clipHtml(t, c)).join('') + '</div>'
     ).join('');
     D.lanes.querySelectorAll('.lane').forEach((lane) => {
@@ -563,6 +599,7 @@
   function positionPlayhead() {
     D.playhead.style.left = Math.round(S.playhead * S.px) + 'px';
     D.tCur.textContent = fmt(S.playhead);
+    if (D.tcNow) D.tcNow.textContent = fmtTC(S.playhead);
   }
   function timeAt(clientX) {
     const r = D.trackarea.getBoundingClientRect();
@@ -635,6 +672,13 @@
     if (e.button !== 0) return;
     const f = findClip(tid, cid);
     if (!f) return;
+    if (f.track.lock) { selectClip(tid, cid); return toast('المسار مقفول — افتحه الأول', true); }
+    if (S.tool === 'razor') {
+      S.playhead = clamp(timeAt(e.clientX), 0, dur());
+      selectClip(tid, cid);
+      splitAtPlayhead();
+      return;
+    }
     const c = f.clip;
     selectClip(tid, cid);
     const handle = e.target.dataset.h;
@@ -1077,6 +1121,7 @@
     ctx.fillRect(0, 0, W, H);
     if (!S.proj) return;
     S.proj.tracks.forEach((t) => {
+      if (t.hide) return;
       t.clips.forEach((c) => {
         if (!(S.playhead >= c.start - 0.001 && S.playhead < clipEnd(c) - 0.001)) return;
         const local = S.playhead - c.start;
@@ -1085,7 +1130,7 @@
     });
     if (S.sel && !S.exporting) {
       const cur2 = selected();
-      if (cur2 && cur2.clip.kind !== 'audio' && S.playhead >= cur2.clip.start - 0.001 && S.playhead < clipEnd(cur2.clip) - 0.001) drawOverlay(cur2.clip, W, H);
+      if (cur2 && cur2.clip.kind !== 'audio' && !cur2.track.hide && S.playhead >= cur2.clip.start - 0.001 && S.playhead < clipEnd(cur2.clip) - 0.001) drawOverlay(cur2.clip, W, H);
     }
     D.emptyHint.style.display = dur() > 0 ? 'none' : 'flex';
     if (D.expRatio) D.expRatio.textContent = S.proj.ratio;
@@ -1512,9 +1557,30 @@
     D.zoom.addEventListener('input', () => {
       const anchor = S.playhead * S.px - D.tlScroll.scrollLeft;
       S.px = parseInt(D.zoom.value, 10);
+      if (D.zVal) D.zVal.textContent = S.px;
       renderTimeline();
       D.tlScroll.scrollLeft = Math.max(0, S.playhead * S.px - anchor);
     });
+    if (D.zFit) D.zFit.addEventListener('click', () => {
+      const d = Math.max(1, dur());
+      const w = D.tlScroll.clientWidth - 20;
+      S.px = clamp(Math.floor(w / (d + 0.5)), 20, 320);
+      D.zoom.value = S.px;
+      if (D.zVal) D.zVal.textContent = S.px;
+      renderTimeline();
+      D.tlScroll.scrollLeft = 0;
+    });
+    const setTool = (t) => {
+      S.tool = t;
+      if (D.toolSelect) D.toolSelect.classList.toggle('on', t === 'select');
+      if (D.toolRazor) D.toolRazor.classList.toggle('on', t === 'razor');
+      D.tlScroll.style.cursor = t === 'razor' ? 'crosshair' : '';
+    };
+    if (D.toolSelect) D.toolSelect.addEventListener('click', () => setTool('select'));
+    if (D.toolRazor) D.toolRazor.addEventListener('click', () => setTool('razor'));
+    if (D.setIn) D.setIn.addEventListener('click', () => { pushUndo(); S.proj.in = round3(S.playhead); renderRuler(); queueSave(); toast('بداية: ' + fmtTC(S.playhead)); });
+    if (D.setOut) D.setOut.addEventListener('click', () => { pushUndo(); S.proj.out = round3(S.playhead); renderRuler(); queueSave(); toast('نهاية: ' + fmtTC(S.playhead)); });
+    if (D.clearInOut) D.clearInOut.addEventListener('click', () => { pushUndo(); delete S.proj.in; delete S.proj.out; renderRuler(); queueSave(); });
     D.tlScroll.addEventListener('wheel', (e) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
@@ -1580,6 +1646,10 @@
       const k = e.key.toLowerCase();
       if (k === ' ' || e.code === 'Space') { e.preventDefault(); togglePlay(); }
       else if (k === 's' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); splitAtPlayhead(); }
+      else if (k === 'v' && !e.ctrlKey && !e.metaKey) { if (D.toolSelect) D.toolSelect.click(); }
+      else if (k === 'c' && !e.ctrlKey && !e.metaKey) { if (D.toolRazor) D.toolRazor.click(); }
+      else if (k === 'i' && !e.ctrlKey && !e.metaKey) { if (D.setIn) D.setIn.click(); }
+      else if (k === 'o' && !e.ctrlKey && !e.metaKey) { if (D.setOut) D.setOut.click(); }
       else if (k === 'delete' || k === 'backspace') { e.preventDefault(); deleteSelected(); }
       else if ((k === 'z' && (e.ctrlKey || e.metaKey) && !e.shiftKey)) { e.preventDefault(); undo(); }
       else if ((k === 'z' && (e.ctrlKey || e.metaKey) && e.shiftKey) || (k === 'y' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); redo(); }
@@ -1831,6 +1901,9 @@
   }
   function insOpen() {
     D.inspector.classList.add('on');
+    const tlTop = D.timeline ? D.timeline.getBoundingClientRect().top : window.innerHeight - 200;
+    const maxH = Math.max(200, Math.round(tlTop - 84));
+    D.inspector.style.maxHeight = maxH + 'px';
     const st = insPos();
     D.inspector.style.top = st.top + 'px';
     D.inspector.style.left = st.left + 'px';
@@ -2043,6 +2116,9 @@
     return activeAt(S.playhead).some((x) => x.clip.kind === 'video');
   }
   function clipGain(c) {
+    const anySolo = S.proj.tracks.some((t) => t.solo);
+    const tr2 = S.proj.tracks.find((t) => t.clips.indexOf(c) >= 0);
+    if (tr2 && (tr2.mute || (anySolo && !tr2.solo))) return 0;
     let v = c.vol == null ? 1 : c.vol;
     const d = clipDur(c), local = S.playhead - c.start;
     if (c.fi) v *= clamp(local / c.fi, 0, 1);
