@@ -189,7 +189,12 @@ dialog input:focus{outline:none;border-color:var(--green)}
 .trimov{position:absolute;inset:0;pointer-events:none}
 .trimov .dim{position:absolute;top:0;bottom:0;background:rgba(5,8,12,.66);pointer-events:none}
 .trimov .tsel{position:absolute;top:0;bottom:0;border-top:2px solid var(--green);border-bottom:2px solid var(--green);pointer-events:none}
-.trimov .hnd{position:absolute;top:0;bottom:0;width:12px;background:var(--green);border-radius:3px;pointer-events:auto;cursor:ew-resize}
+.trimov .hnd{position:absolute;top:0;bottom:0;width:16px;background:var(--green);border-radius:4px;pointer-events:auto;cursor:ew-resize;box-shadow:0 0 0 2px rgba(6,12,9,.55)}
+.trimov .hnd:before{content:'';position:absolute;inset:3px 2px;border-radius:3px;background:repeating-linear-gradient(90deg,rgba(5,41,26,.55) 0 1px,transparent 1px 3px)}
+.trimhint{padding:4px 10px 6px;font-size:11px;color:#7f8b9c}
+#toastBar{display:none;height:3px;border-radius:2px;background:#243040;overflow:hidden;margin-top:6px}
+#toastBar.show{display:block}
+#toastBar i{display:block;height:100%;width:0;background:#37d67a;transition:width .2s}
 .trimov .hnd[data-h=a]{right:-6px}
 .trimov .hnd[data-h=b]{left:-6px}
 .trimov .hnd:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2px;height:14px;background:#05291a;border-radius:1px}
