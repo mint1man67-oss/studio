@@ -84,7 +84,8 @@
 
     <section class="drawer collapsed" id="drawer">
       <div class="drawerbar" id="drawerBar">
-        <button type="button" class="dtab on" id="drawerBtn" aria-expanded="false"><span id="drawerTitle">المونتاج و الخط الزمني</span><span class="chev">▾</span></button>
+        <a class="dtab" id="drawerEditor" href="editor.html">المونتاج ↗</a>
+        <button type="button" class="dtab on" id="drawerBtn" aria-expanded="false"><span id="drawerTitle">الخط الزمني</span><span class="chev">▾</span></button>
         <button type="button" class="dtab" id="drawerFiles">الملفات و الفولدرات</button>
       </div>
       <div class="drawerbody" id="drawerBody">
@@ -304,6 +305,20 @@
 
   var df = document.getElementById('drawerFiles');
   if (df) df.addEventListener('click', function(){ var b=document.getElementById('filesBtn'); if(b) b.click(); });
+
+  /* تبويب المونتاج: بيفتح صفحة المحرر editor.html (محرر منفصل) */
+  var de = document.getElementById('drawerEditor');
+  if (de) de.addEventListener('click', function(ev){
+    var go = function(ok){
+      if (!ok) { ev.preventDefault(); var t = window.toast; if (t) t('محرر المونتاج لسه بيتجهز. جرّب تاني بعد شوية.', 6000); }
+    };
+    if (!window.fetch) return;
+    ev.preventDefault();
+    fetch('editor.html', {method:'GET', cache:'no-store'}).then(function(r){
+      if (r.ok) location.href = 'editor.html';
+      else go(false);
+    }).catch(function(){ go(false); });
+  });
 
   var pick = document.getElementById('srcPickScreen');
   if(pick) pick.addEventListener('click', function(){
