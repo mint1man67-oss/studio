@@ -604,7 +604,7 @@
       if (a && a.thumb) bg = 'background-image:url(' + a.thumb + ');background-size:auto 100%;background-repeat:repeat-x';
     }
     const label = c.kind === 'text' ? (c.text || 'نص') : c.kind === 'sticker' ? (c.emoji || 'استيكر') : (asset(c.assetId) ? asset(c.assetId).name : 'ملف ناقص');
-    return '<div class="clip k-' + c.kind + (isSel ? ' sel' : '') + '" data-tid="' + t.id + '" data-cid="' + c.id + '"' +
+    return '<div class="clip k-' + c.kind + (isSel ? ' sel' : '') + (w < 34 ? ' narrow' : '') + '" data-tid="' + t.id + '" data-cid="' + c.id + '"' +
       ' style="left:' + (c.start * S.px) + 'px;width:' + w + 'px" title="' + esc(label) + '">' +
       '<div class="fill" style="' + bg + '"></div>' +
       '<div class="lbl">' + esc(label) + '</div>' +
@@ -614,6 +614,7 @@
     D.playhead.style.left = Math.round(S.playhead * S.px) + 'px';
     D.tCur.textContent = fmt(S.playhead);
     if (D.tcNow) D.tcNow.textContent = fmtTC(S.playhead);
+    updateSplitHint();
   }
   function timeAt(clientX) {
     const r = D.trackarea.getBoundingClientRect();
@@ -825,6 +826,27 @@
       if (ta) { ta.focus(); ta.select(); ta.scrollIntoView({ block: 'center' }); }
     }
   }
+  function canSplitNow() {
+    const t = S.playhead, sel = selected();
+    if (sel) return t > sel.clip.start + MIN_CLIP && t < clipEnd(sel.clip) - MIN_CLIP;
+    return allClips().some((x) => t > x.clip.start + MIN_CLIP && t < clipEnd(x.clip) - MIN_CLIP);
+  }
+  function onClipEdge() {
+    const t = S.playhead;
+    return allClips().some((x) => Math.abs(t - x.clip.start) < 0.06 || Math.abs(t - clipEnd(x.clip)) < 0.06);
+  }
+  function updateSplitHint() {
+    const okNow = canSplitNow(), edge = onClipEdge();
+    if (D.playhead) D.playhead.classList.toggle('onedge', !okNow && edge);
+    const tip = okNow ? 'تقسيم عند المؤشر (S)' : edge ? 'المؤشر على حد مقطع — حرّكه لجوه' : 'حط المؤشر جوه مقطع';
+    const btns = [D.splitBtn, document.getElementById('iSplit')];
+    btns.forEach((b) => {
+      if (!b) return;
+      b.classList.toggle('nope', !okNow);
+      b.title = tip;
+      b.setAttribute('aria-disabled', okNow ? 'false' : 'true');
+    });
+  }
   function splitAtPlayhead() {
     const sel = selected();
     const t = S.playhead;
@@ -864,7 +886,7 @@
   }
   function deleteSelected() {
     const sel = selected();
-    if (!sel) return toast('اختار مقطع الأول', true);
+    if (!sel) return toast('مفيش حاجة متحددة — دوس على مقطع الأول', true);
     pushUndo();
     sel.track.clips = sel.track.clips.filter((c) => c.id !== sel.clip.id);
     S.sel = null;
@@ -1451,6 +1473,7 @@
   // ============================================================ projects modal
   function openProjects() {
     D.projModal.classList.add('on');
+    setTimeout(() => { const f = D.projModal.querySelector('button'); if (f) f.focus(); }, 40);
     all('projects').then((list) => {
       list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       if (!list.length) { D.projList.innerHTML = '<div class="empty">مفيش مشاريع محفوظة لسه.</div>'; return; }
@@ -1659,6 +1682,21 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      const mo = document.querySelector('.modal.on');
+      if (mo) {
+        if (e.key === 'Escape') { e.preventDefault(); mo.classList.remove('on'); return; }
+        if (e.key === 'Tab') {
+          const all2 = mo.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
+          const list = Array.prototype.filter.call(all2, (x) => !x.disabled && x.offsetParent !== null);
+          if (list.length) {
+            const first = list[0], last = list[list.length - 1];
+            const inside = mo.contains(document.activeElement);
+            if (e.shiftKey && (!inside || document.activeElement === first)) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (!inside || document.activeElement === last)) { e.preventDefault(); first.focus(); }
+          }
+        }
+        return;
+      }
       if (e.key === 'Escape' && D.inspector.classList.contains('on')) { insCloseFn(); return; }
       const tag = (e.target.tagName || '').toLowerCase();
       if (tag === 'input' || tag === 'textarea' || e.target.isContentEditable) {
@@ -2236,6 +2274,7 @@
   function openExport() {
     if (!S.proj || dur() <= 0) return toast('التايم لاين فاضي', true);
     D.expModal.classList.add('on');
+    setTimeout(() => { const f = D.expBtn; if (f) f.focus(); }, 40);
     D.expBar.style.width = '0%';
     D.expTxt.textContent = 'جاهز';
   }
@@ -2292,12 +2331,14 @@
       const u = URL.createObjectURL(blob);
       const aEl = document.createElement('a');
       aEl.href = u;
-      aEl.download = (S.proj.name || 'montage') + '-' + target + 'p.webm';
+      const fname = (S.proj.name || 'montage') + '-' + target + 'p.webm';
+      aEl.download = fname;
       document.body.appendChild(aEl);
       aEl.click();
       aEl.remove();
       setTimeout(() => URL.revokeObjectURL(u), 20000);
-      D.expTxt.textContent = 'خلص — الملف نزل (' + bytes(blob.size) + ')';
+      D.expTxt.textContent = 'خلص — ' + fname + ' نزل (' + bytes(blob.size) + ')';
+      D.expTxt.title = fname;
       D.expBar.style.width = '100%';
       D.expBtn.disabled = false;
       exporting = false;
