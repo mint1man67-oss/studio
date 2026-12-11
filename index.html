@@ -209,6 +209,15 @@ dialog input:focus{outline:none;border-color:var(--green)}
 
 .cbtn.playing{border-color:var(--green);background:#12261d}
 .cbtn.playing .sq{background:var(--green)}
+
+.waysel{flex:1;background:var(--panel2);border:1px solid #222a36;border-radius:8px;color:var(--txt);font-family:inherit;font-size:11px;padding:6px 8px}
+.links{display:none;flex-direction:column;gap:6px;margin-top:9px}
+.links.show{display:flex}
+.linkrow{display:flex;align-items:center;gap:6px;background:#0d1117;border:1px solid #222a36;border-radius:8px;padding:6px 8px}
+.linkrow a{flex:1;color:var(--green);font-size:10.5px;text-decoration:none;direction:ltr;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linkrow button{font-size:10px;color:#cfd8e5;background:#1b2430;border:1px solid #2b3644;border-radius:6px;padding:3px 7px;white-space:nowrap}
+.warnline{font-size:10px;color:#ffc247;line-height:1.7;margin-top:2px}
+.qinfo{font-size:10px;color:#5f6b7d;margin-top:6px;direction:ltr;text-align:right}
 </style>
 </head>
 <body>
@@ -292,18 +301,30 @@ dialog input:focus{outline:none;border-color:var(--green)}
       </div>
     </div>
     <div class="panel srv">
-      <div class="srvrow"><b>الرفع</b><span id="srvTxt" dir="rtl">مش متوصل</span></div>
+      <div class="srvrow"><b>الرفع</b><span id="srvTxt" dir="rtl">موقع رفع عام مؤقت</span></div>
       <div class="srvbar"><i id="srvBar"></i></div>
       <div class="srvrow" style="margin-top:8px;gap:8px">
-        <span class="srvnote">الفيديو بيروح على ريبو GitHub خاص بيك.</span>
-        <button class="linkbtn" id="ghOpen" type="button">اربطه</button>
+        <select id="waySel" class="waysel">
+          <option value="public">موقع رفع عام (مؤقت)</option>
+          <option value="github">ريبو GitHub خاص</option>
+        </select>
+        <button class="linkbtn" id="ghOpen" type="button">إعدادات</button>
       </div>
+      <div id="links" class="links"></div>
     </div>
     <div class="panel dev">
       <label>الكاميرا</label>
       <div class="sel"><select id="camSel"></select></div>
       <label>المايك</label>
       <div class="sel"><select id="micSel"></select></div>
+      <label>الجودة</label>
+      <div class="sel"><select id="qualSel">
+        <option value="max">أعلى دقة عند الكاميرا</option>
+        <option value="1080">1080p</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+      </select></div>
+      <div class="qinfo" id="qinfo">—</div>
       <div class="lv" id="lv"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     </div>
   </div>
@@ -344,7 +365,7 @@ const el = {
   toast: $('#toast'),
   ghDlg: $('#ghDlg'), ghToken: $('#ghToken'), ghRepo: $('#ghRepo'), ghMsg: $('#ghMsg'),
   fsBtn: $('#fsBtn'), silence: $('#silence'), trkVideo: $('[data-trk="video"]'), trkAudio: $('[data-trk="audio"]'), trimov: $('#trimov'), dimA: $('#dimA'), dimB: $('#dimB'), tsel: $('#tsel'), trimInfo: $('#trimInfo'), menu: $('#menu'),
-  ghSave: $('#ghSave'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
+  ghSave: $('#ghSave'), links: $('#links'), waySel: $('#waySel'), qualSel: $('#qualSel'), qinfo: $('#qinfo'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
 };
 
 const S = {
@@ -421,7 +442,9 @@ async function listDevices() {
 }
 
 function constraints() {
-  const v = { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+  const q = S.quality || 'max';
+  const hh = q === 'max' ? 1080 : Number(q);
+  const v = { width: { ideal: Math.round(hh * 16 / 9) }, height: { ideal: hh }, frameRate: { ideal: 30 } };
   if (S.camId) v.deviceId = { exact: S.camId };
   const a = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
   if (S.micId) a.deviceId = { exact: S.micId };
@@ -442,6 +465,15 @@ async function openDevices() {
       const t = S.camStream.getVideoTracks()[0];
       const st = t.getSettings ? t.getSettings() : {};
       el.chip.textContent = (st.height || '?') + 'p · ' + Math.round(st.frameRate || 30);
+      let capMax = '';
+      try {
+        const caps = t.getCapabilities ? t.getCapabilities() : {};
+        if (caps && caps.height && caps.height.max) capMax = caps.height.max + 'p';
+      } catch (e) {}
+      if (el.qinfo) {
+        el.qinfo.textContent = (st.width || '?') + '\u00d7' + (st.height || '?') + (capMax ? '  (max ' + capMax + ')' : '');
+        el.qinfo.style.color = (st.height || 0) < 700 ? '#ffc247' : '#5f6b7d';
+      }
       el.idle.style.display = 'none';
     }
     if (needMic) {
@@ -960,6 +992,12 @@ function bind() {
   el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : startRecording());
   el.stopBtn.addEventListener('click', stopRecording);
   el.playBtn.addEventListener('click', togglePlay);
+  if (el.qualSel) el.qualSel.addEventListener('change', () => { S.quality = el.qualSel.value; openDevices(); });
+  if (el.waySel) {
+    S.uploadWay = localStorage.getItem('upload_way') || 'public';
+    el.waySel.value = S.uploadWay;
+    el.waySel.addEventListener('change', () => { S.uploadWay = el.waySel.value; localStorage.setItem('upload_way', S.uploadWay); ghUI(); });
+  }
   el.camSel.addEventListener('change', () => { S.camId = el.camSel.value; openDevices(); });
   el.micSel.addEventListener('change', () => { S.micId = el.micSel.value; openDevices(); });
   el.zoom.addEventListener('input', () => {
@@ -1062,6 +1100,12 @@ const ghState = { busy: false };
 function ghReady() { return !!(GH.token && GH.repo && GH.repo.includes('/')); }
 
 function ghUI() {
+  if (S.uploadWay !== 'github') {
+    el.srvTxt.textContent = 'موقع رفع عام مؤقت';
+    el.srvTxt.dir = 'rtl';
+    el.upload.classList.remove('soon');
+    return;
+  }
   if (ghReady()) {
     el.srvTxt.textContent = GH.repo;
     el.srvTxt.dir = 'ltr';
@@ -1157,7 +1201,7 @@ async function uploadBlob(blob, dir, baseName, label, onStep) {
   return parts;
 }
 
-async function startUpload() {
+async function startUploadGitHub() {
   if (ghState.busy) return;
   const take = getSelected();
   if (!take) return toast('اختار تيك الأول من القائمة.');
@@ -1592,6 +1636,108 @@ async function startUpload() {
     setTimeout(() => { if (ghReady() && !ghState.busy) setProgress(0, GH.repo); }, 4000);
   }
 }
+
+/* ---------- رفع على موقع عام ---------- */
+const PUB = { url: 'https://tmpfiles.org/api/v1/upload', limit: 100 * 1024 * 1024, name: 'tmpfiles.org' };
+
+function copyText(t) {
+  const fallback = () => {
+    const ta = document.createElement('textarea');
+    ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); toast('اللينك اتنسخ.'); }
+    catch (e) { toast('مش قادر أنسخ. حدد اللينك بإيدك.'); }
+    ta.remove();
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(() => toast('اللينك اتنسخ.'), fallback);
+  else fallback();
+}
+
+function showLinks(list) {
+  if (!el.links) return;
+  el.links.innerHTML = list.map((l) =>
+    '<div class="linkrow"><a href="' + l.url + '" target="_blank" rel="noreferrer">' + l.label + ': ' + l.url + '</a>' +
+    '<button data-copy="' + l.url + '">انسخ</button></div>'
+  ).join('') + '<div class="warnline">أي حد عنده اللينك يقدر يفتح الملف. الموقع بيمسح الملفات بعد ساعة تقريباً، فاسحبه بسرعة.</div>';
+  el.links.classList.add('show');
+}
+if (el.links) el.links.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-copy]');
+  if (b) copyText(b.dataset.copy);
+});
+
+function publicUpload(blob, filename, onProgress) {
+  return new Promise((resolve, reject) => {
+    const fd = new FormData();
+    fd.append('file', new File([blob], filename, { type: blob.type || 'application/octet-stream' }));
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', PUB.url);
+    xhr.timeout = 20 * 60 * 1000;
+    if (xhr.upload && onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
+    xhr.onload = () => {
+      try {
+        const j = JSON.parse(xhr.responseText);
+        if (j && j.status === 'success' && j.data && j.data.url) resolve({ url: j.data.url });
+        else reject(new Error('الموقع رفض الملف (HTTP ' + xhr.status + ')'));
+      } catch (e) { reject(new Error('رد مش مفهوم من الموقع (HTTP ' + xhr.status + ')')); }
+    };
+    xhr.onerror = () => reject(new Error('مفيش اتصال بالموقع'));
+    xhr.ontimeout = () => reject(new Error('الرفع خد وقت طويل و اتقطع'));
+    xhr.onabort = () => reject(new Error('اتلغى'));
+    ghState.xhr = xhr;
+    xhr.send(fd);
+  });
+}
+
+async function startUpload() {
+  if (ghState.busy) {
+    ghState.abort = true;
+    if (ghState.xhr) { try { ghState.xhr.abort(); } catch (e) {} }
+    setProgress(0, 'بيوقف…');
+    return;
+  }
+  const take = getSelected();
+  if (!take) return toast('اختار تيك الأول من القائمة.');
+  if (S.recording) return toast('استنى التسجيل يخلص.');
+  if (!take.videoBlob && !take.audioBlob) return toast('التيك ده فاضي.');
+  if (S.uploadWay === 'github') return startUploadGitHub();
+
+  ghState.busy = true; ghState.abort = false;
+  el.upload.classList.add('busy');
+  el.upload.textContent = 'إلغاء الرفع';
+  const base = safeName(take.name);
+  const out = [];
+  try {
+    if (el.links) el.links.classList.remove('show');
+    setProgress(0.02, 'بيجهز الملفات…');
+    const ex = await buildExport(take);
+    const total = (ex.video ? 1 : 0) + (ex.audio ? 1 : 0);
+    let step = 0;
+    const one = async (blob, fname, label) => {
+      if (!blob) return;
+      if (blob.size > PUB.limit) throw new Error('الملف ' + Math.round(blob.size / 1048576) + ' ميجا، و الموقع بياخد لحد 100 ميجا. اقص المقطع أو نزّل الجودة و جرّب.');
+      step++;
+      const from = 0.05 + ((step - 1) / total) * 0.9, to = 0.05 + (step / total) * 0.9;
+      const r = await publicUpload(blob, fname, (p) => setProgress(from + p * (to - from), 'بيرفع ' + label + ' ' + Math.round(p * 100) + '٪'));
+      out.push({ label, url: r.url });
+    };
+    await one(ex.video, base + '-video.webm', 'الفيديو');
+    await one(ex.audio, base + '-audio.wav', 'الصوت');
+    setProgress(1, 'مرفوع');
+    showLinks(out);
+    toast('اترفع. انسخ اللينك و ابعته.', 7000);
+  } catch (e) {
+    setProgress(0, 'فشل الرفع');
+    const msg = String(e.message || e);
+    toast(msg === 'اتلغى' ? 'الرفع اتلغى.' : 'الرفع فشل: ' + msg, 9000);
+  } finally {
+    ghState.busy = false;
+    el.upload.classList.remove('busy');
+    el.upload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#05291a" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg> ارفع';
+    setTimeout(() => { if (!ghState.busy) setProgress(0, S.uploadWay === 'github' && ghReady() ? GH.repo : 'موقع رفع عام مؤقت'); }, 4000);
+  }
+}
+
 /* ---------- اختبار داخلي ---------- */
 async function runSelfTest() {
   const log = [];
@@ -1628,7 +1774,7 @@ async function runSelfTest() {
   document.body.appendChild(pre);
   document.title = 'SELFTEST_DONE';
 }
-window.__studio = { S, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters };
+window.__studio = { S, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters, publicUpload, startUpload };
 
 document.addEventListener('DOMContentLoaded', init);
 })();
