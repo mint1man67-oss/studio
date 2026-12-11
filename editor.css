@@ -385,3 +385,29 @@ body.resizing.vcol{cursor:col-resize}
 .pzoom input[type=range]{width:78px;accent-color:var(--mint);height:4px}
 .pzval{font-size:10.5px;color:var(--dim);min-width:38px;text-align:center;direction:ltr}
 @media (max-width:900px){ .pzoom input[type=range]{width:56px} .pzval{display:none} }
+
+/* ============ premiere-like timeline ============ */
+.tltools{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line2);background:var(--panel2)}
+.ttool{width:28px;height:26px;border-radius:var(--r8);display:grid;place-items:center;background:var(--panel3);border:1px solid var(--line);color:var(--dim)}
+.ttool:hover{color:var(--txt);background:#2b3038}
+.ttool.on{background:rgba(74,144,226,.2);border-color:rgba(74,144,226,.55);color:#9cc4f5}
+.tsep{width:1px;height:18px;background:var(--line);margin:0 3px}
+.tctime{font-size:11.5px;color:var(--mint);direction:ltr;font-variant-numeric:tabular-nums;letter-spacing:.4px;margin-inline-start:auto}
+.zval{font-size:10.5px;color:var(--dim);min-width:26px;text-align:center;direction:ltr}
+.thead{flex-wrap:wrap;gap:3px;padding:4px 6px}
+.thead .tname{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;color:var(--txt);direction:ltr;width:100%}
+.thead .tbtns{display:flex;gap:3px;width:100%;justify-content:flex-end}
+.tbtn2{width:17px;height:15px;border-radius:4px;display:grid;place-items:center;color:var(--dim2);background:#1e2229;border:1px solid #2b3038;font-size:8.5px;line-height:1}
+.tbtn2:hover{color:var(--txt)}
+.tbtn2.on{color:#06231a;background:var(--mint);border-color:var(--mint)}
+.tbtn2.warn.on{background:var(--red);border-color:var(--red);color:#fff}
+.thead.locked{opacity:.75}
+.lane.locked{background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.03) 0 6px,transparent 6px 12px)}
+.lane.hidden .clip{opacity:.32}
+.clip .h{opacity:.25;transition:opacity .12s}
+.clip:hover .h{opacity:1;background:rgba(61,220,151,.85)}
+.playhead{background:var(--blue)}
+.playhead i{background:var(--blue);box-shadow:0 0 0 2px rgba(74,144,226,.25)}
+.mark{position:absolute;top:0;bottom:0;width:2px;background:var(--mint);opacity:.8;pointer-events:none}
+.markarea{position:absolute;top:0;bottom:0;background:rgba(61,220,151,.1);pointer-events:none}
+.tlscroll{scroll-behavior:auto}
