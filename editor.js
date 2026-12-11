@@ -267,6 +267,17 @@
     return new Promise((res) => {
       const u = URL.createObjectURL(file);
       if (kind === 'image') {
+        if (window.createImageBitmap) {
+          createImageBitmap(file).then((bmp) => {
+            let thumb = '';
+            try { thumb = thumbFrom(bmp, bmp.width, bmp.height); } catch (e) { thumb = ''; }
+            const bw = bmp.width, bh = bmp.height;
+            if (bmp.close) bmp.close();
+            URL.revokeObjectURL(u);
+            res({ dur: 5, w: bw, h: bh, thumb: thumb });
+          }).catch(() => { URL.revokeObjectURL(u); res({ dur: 5, w: 0, h: 0, thumb: '' }); });
+          return;
+        }
         const im = new Image();
         im.onload = () => {
           const thumb = thumbFrom(im, im.naturalWidth, im.naturalHeight);
@@ -1506,8 +1517,8 @@
 
     D.addFiles.addEventListener('click', () => D.fileInput.click());
     D.fileInput.addEventListener('change', () => {
-      addFiles(D.fileInput.files);
-      D.fileInput.value = '';
+      const files = Array.from(D.fileInput.files || []);
+      addFiles(files).then(() => { D.fileInput.value = ''; }).catch(() => { D.fileInput.value = ''; });
     });
     D.newFolder.addEventListener('click', newFolder);
 
