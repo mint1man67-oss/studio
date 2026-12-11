@@ -61,6 +61,8 @@
     <div class="libhint">اسحب ملفات من جهازك على المكتبة، أو اسحب أي ملف من المكتبة على التايم لاين.</div>
   </aside>
 
+  <div class="hsplit" id="hsplitL" title="اسحب لتغيير عرض المكتبة" aria-label="تغيير عرض المكتبة"></div>
+
   <section class="stagecol">
     <div class="previewwrap" id="previewWrap">
       <div class="canvasbox" id="canvasBox"><canvas id="cv" width="1280" height="720"></canvas></div>
@@ -101,6 +103,8 @@
     </div>
   </section>
 
+  <div class="hsplit" id="hsplitR" title="اسحب لتغيير عرض الخصائص" aria-label="تغيير عرض الخصائص"></div>
+
   <aside class="inspector" id="inspector">
     <div class="inshead"><b>خصائص المقطع</b></div>
     <div class="insbody" id="insBody">
@@ -108,6 +112,8 @@
     </div>
   </aside>
 </main>
+
+<div class="vsplit" id="vsplit" title="اسحب لتغيير ارتفاع التايم لاين" aria-label="تغيير ارتفاع التايم لاين"></div>
 
 <section class="timeline">
   <div class="tlbar">
@@ -123,6 +129,7 @@
       <input id="zoom" type="range" min="20" max="320" value="60" aria-label="زووم التايم لاين">
     </div>
     <div class="spacer"></div>
+    <button class="mini" id="layReset" title="إعادة ضبط أحجام اللوحات">ضبط الأحجام</button>
     <span class="hintk">Space تشغيل · S تقسيم · Del حذف · Ctrl+Z تراجع</span>
   </div>
   <div class="tlscroll" id="tlScroll" dir="ltr">
