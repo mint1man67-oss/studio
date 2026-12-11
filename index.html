@@ -218,6 +218,31 @@ dialog input:focus{outline:none;border-color:var(--green)}
 .linkrow button{font-size:10px;color:#cfd8e5;background:#1b2430;border:1px solid #2b3644;border-radius:6px;padding:3px 7px;white-space:nowrap}
 .warnline{font-size:10px;color:#ffc247;line-height:1.7;margin-top:2px}
 .qinfo{font-size:10px;color:#5f6b7d;margin-top:6px;direction:ltr;text-align:right}
+
+.gearbtn{margin-inline-start:auto;width:32px;height:32px;border-radius:9px;border:1px solid var(--line);background:#161b24;color:#cfd8e5;display:grid;place-items:center}
+.status{margin-inline-start:0}
+.cutbtn{font-size:11px;padding:5px 11px;border-radius:8px;border:1px solid #2b5f47;background:rgba(53,224,138,.10);color:var(--green)}
+.cutbtn:hover{background:rgba(53,224,138,.18)}
+.zbtn{width:22px;height:22px;border-radius:6px;border:1px solid #2b3644;background:#161b24;color:#cfd8e5;font-size:13px;line-height:1;display:grid;place-items:center}
+.setsec{margin-bottom:16px}
+.setsec>b{display:block;font-size:12px;margin-bottom:8px;color:var(--txt)}
+.setsec label{display:block;font-size:10.5px;color:var(--dim);margin:8px 0 4px}
+.setsec input{width:100%;background:var(--panel2);border:1px solid #222a36;border-radius:9px;color:var(--txt);font-family:inherit;font-size:12px;padding:9px 10px}
+dialog{max-height:88vh;overflow:auto}
+.countdown{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(6,8,12,.72);font-size:120px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+.countdown.show{display:flex}
+/* وضع الصوت: التايم لاين هو الشاشة */
+body.audio-mode .previewrow{display:none}
+body.audio-mode .maincol .timeline{flex:1;display:flex;flex-direction:column;min-height:0}
+body.audio-mode .timeline .track{flex:1;min-height:0}
+body.audio-mode .aud{flex:1;height:auto;min-height:220px}
+body.audio-mode .ruler{font-size:11px;padding-bottom:7px}
+@media (max-width:760px){
+  body.audio-mode .maincol{flex:1 1 auto;min-height:0}
+  body.audio-mode .aud{min-height:180px}
+  body.audio-mode .timeline{padding:8px 8px 10px}
+  .cutbtn{font-size:10px;padding:4px 8px}
+}
 </style>
 </head>
 <body>
@@ -231,6 +256,7 @@ dialog input:focus{outline:none;border-color:var(--green)}
     <button data-mode="video">فيديو</button>
     <button data-mode="audio">صوت</button>
   </div>
+  <button class="gearbtn" id="setBtn" title="الإعدادات"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <div class="status"><span class="dot" id="statusDot"></span><span id="statusTxt">بيدوّر على الأجهزة</span></div>
 </header>
 
@@ -262,7 +288,8 @@ dialog input:focus{outline:none;border-color:var(--green)}
       <div class="tl-head">
         <b>الخط الزمني</b><span class="sp"></span>
         <div class="trimbadge" id="trimInfo">المقطع كامل</div>
-        <div class="zoom"><span>تكبير</span><input id="zoom" type="range" min="1" max="8" step="0.5" value="1"></div>
+        <button class="cutbtn" id="cutBtn" type="button">اقص المقطع</button>
+        <div class="zoom"><button class="zbtn" id="zOut" type="button">−</button><input id="zoom" type="range" min="1" max="12" step="0.5" value="1"><button class="zbtn" id="zIn" type="button">+</button></div>
       </div>
       <div class="ruler" id="ruler"></div>
       <div class="track" data-trk="video">
@@ -340,6 +367,41 @@ dialog input:focus{outline:none;border-color:var(--green)}
   <div class="ghrow"><button type="button" class="ghbtn" id="ghTest">جرّب</button><span id="ghMsg"></span></div>
   <div class="ghrow"><button type="button" class="ghbtn primary" id="ghSave">حفظ</button><button type="button" class="ghbtn" id="ghClose">إلغاء</button></div>
 </dialog>
+<dialog id="setDlg">
+  <h3>الإعدادات</h3>
+  <div class="setsec"><b>الأجهزة</b><div id="devSlot"></div></div>
+  <div class="setsec"><b>التسجيل</b>
+    
+    <label>صيغة الملف</label>
+    <div class="sel"><select id="fmtSel">
+      <option value="webm">WebM (أخف و أسرع)</option>
+      <option value="mp4">MP4 (لو المتصفح بيدعمه)</option>
+    </select></div>
+    <label>العد التنازلي قبل التسجيل</label>
+    <div class="sel"><select id="cntSel">
+      <option value="0">من غير عد</option>
+      <option value="3">٣ ثواني</option>
+      <option value="5">٥ ثواني</option>
+      <option value="10">١٠ ثواني</option>
+    </select></div>
+  </div>
+  <div class="setsec"><b>الرفع</b>
+    <label>طريق الرفع</label>
+    <div class="sel"><select id="waySel2">
+      <option value="public">موقع رفع عام (مؤقت)</option>
+      <option value="github">ريبو GitHub خاص</option>
+    </select></div>
+    <div id="ghFields">
+      <label>توكن GitHub</label>
+      <input id="ghToken" type="password" dir="ltr" autocomplete="off" placeholder="ghp_...">
+      <label>الريبو</label>
+      <input id="ghRepo" type="text" dir="ltr" autocomplete="off" placeholder="owner/repo">
+      <div class="ghrow"><button type="button" class="ghbtn" id="ghTest">جرّب</button><span id="ghMsg"></span></div>
+    </div>
+  </div>
+  <div class="ghrow"><button type="button" class="ghbtn primary" id="setSave">تم</button></div>
+</dialog>
+<div class="countdown" id="countdown"></div>
 <div id="menu" class="menu"></div>
 <div id="toast"></div>
 <script>/* استوديو: تسجيل فيديو و صوت (منفصلين أو مع بعض) مع موجات و مشغل */
@@ -365,6 +427,7 @@ const el = {
   toast: $('#toast'),
   ghDlg: $('#ghDlg'), ghToken: $('#ghToken'), ghRepo: $('#ghRepo'), ghMsg: $('#ghMsg'),
   fsBtn: $('#fsBtn'), silence: $('#silence'), trkVideo: $('[data-trk="video"]'), trkAudio: $('[data-trk="audio"]'), trimov: $('#trimov'), dimA: $('#dimA'), dimB: $('#dimB'), tsel: $('#tsel'), trimInfo: $('#trimInfo'), menu: $('#menu'),
+  setBtn: $('#setBtn'), setDlg: $('#setDlg'), setSave: $('#setSave'), fmtSel: $('#fmtSel'), cntSel: $('#cntSel'), waySel2: $('#waySel2'), cutBtn: $('#cutBtn'), zIn: $('#zIn'), zOut: $('#zOut'), countdown: $('#countdown'),
   ghSave: $('#ghSave'), links: $('#links'), waySel: $('#waySel'), qualSel: $('#qualSel'), qinfo: $('#qinfo'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
 };
 
@@ -613,9 +676,12 @@ function drawBig() {
 
 /* ---------- التسجيل ---------- */
 function pickMime(kind) {
+  const mp4 = S.format === 'mp4';
   const list = kind === 'video'
-    ? ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
-    : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+    ? (mp4 ? ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']
+           : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'])
+    : (mp4 ? ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm']
+           : ['audio/webm;codecs=opus', 'audio/webm']);
   for (const m of list) {
     if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
   }
@@ -888,7 +954,13 @@ function selectTake(id) {
   el.tcode.innerHTML = '<b>0:00</b> / ' + fmt(S.dur);
 }
 
+let rendering = false;
 function renderTakes() {
+  if (rendering) return;
+  rendering = true;
+  try { renderTakesInner(); } finally { rendering = false; }
+}
+function renderTakesInner() {
   el.takesCount.textContent = S.takes.length ? String(S.takes.length) : '';
   if (!S.takes.length) {
     el.takesList.innerHTML = '<div class="empty">لسه مفيش تسجيلات.<br>دوس الزرار الأحمر و ابدأ.</div>';
@@ -989,7 +1061,7 @@ function bind() {
     applyMode();
     await openDevices();
   }));
-  el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : startRecording());
+  el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
   el.stopBtn.addEventListener('click', stopRecording);
   el.playBtn.addEventListener('click', togglePlay);
   if (el.qualSel) el.qualSel.addEventListener('change', () => { S.quality = el.qualSel.value; openDevices(); });
@@ -998,6 +1070,34 @@ function bind() {
     el.waySel.value = S.uploadWay;
     el.waySel.addEventListener('change', () => { S.uploadWay = el.waySel.value; localStorage.setItem('upload_way', S.uploadWay); ghUI(); });
   }
+  // نقل لوحة الأجهزة جوه الإعدادات
+  const devPanel = document.querySelector('.panel.dev');
+  const devSlot = document.getElementById('devSlot');
+  if (devPanel && devSlot) { devPanel.classList.remove('panel'); devPanel.classList.add('devmoved'); devSlot.appendChild(devPanel); }
+  if (el.setBtn) el.setBtn.addEventListener('click', () => {
+    if (el.fmtSel) el.fmtSel.value = S.format || 'webm';
+    if (el.cntSel) el.cntSel.value = String(S.countdown || 0);
+    if (el.waySel2) el.waySel2.value = S.uploadWay || 'public';
+    el.setDlg.showModal();
+  });
+  if (el.setSave) el.setSave.addEventListener('click', () => {
+    S.format = el.fmtSel ? el.fmtSel.value : 'webm';
+    S.countdown = el.cntSel ? Number(el.cntSel.value) : 0;
+    S.uploadWay = el.waySel2 ? el.waySel2.value : 'public';
+    localStorage.setItem('fmt', S.format);
+    localStorage.setItem('countdown', String(S.countdown));
+    localStorage.setItem('upload_way', S.uploadWay);
+    if (el.waySel) el.waySel.value = S.uploadWay;
+    ghUI();
+    el.setDlg.close();
+    toast('الإعدادات اتحفظت.');
+  });
+  if (el.waySel2) el.waySel2.addEventListener('change', () => {
+    if (el.waySel) el.waySel.value = el.waySel2.value;
+  });
+  if (el.cutBtn) el.cutBtn.addEventListener('click', () => cutTake());
+  if (el.zIn) el.zIn.addEventListener('click', () => bumpZoom(1.5));
+  if (el.zOut) el.zOut.addEventListener('click', () => bumpZoom(1 / 1.5));
   el.camSel.addEventListener('change', () => { S.camId = el.camSel.value; openDevices(); });
   el.micSel.addEventListener('change', () => { S.micId = el.micSel.value; openDevices(); });
   el.zoom.addEventListener('input', () => {
@@ -1044,7 +1144,7 @@ function bind() {
     if (ev.key === 'Escape' && S.playing) stopPlayback();
     if (ev.code === 'Space' && ev.target.tagName !== 'SELECT' && ev.target.tagName !== 'INPUT') {
       ev.preventDefault();
-      S.recording ? stopRecording() : startRecording();
+      S.recording ? stopRecording() : beginRecording();
     }
   });
 }
@@ -1063,6 +1163,8 @@ async function init() {
   bind();
   sizeCanvas();
   window.addEventListener('resize', () => { sizeCanvas(); if (S.recording) drawLive(); else drawTakeWave(); });
+  S.format = localStorage.getItem('fmt') || 'webm';
+  S.countdown = Number(localStorage.getItem('countdown') || 0);
   db = await openDB();
   const saved = await loadTakes();
   S.takes = saved.sort((a, b) => b.createdAt - a.createdAt);
@@ -1285,10 +1387,12 @@ el.fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFull(); }
 
 /* ---------- إظهار المسارات حسب الوضع ---------- */
 function applyMode() {
+  document.body.classList.toggle('audio-mode', S.mode === 'audio');
   if (el.trkVideo) el.trkVideo.classList.toggle('hide', S.mode === 'audio');
   if (el.trkAudio) el.trkAudio.classList.toggle('hide', S.mode === 'video');
   const vum = document.getElementById('vum');
   if (vum) vum.classList.toggle('hide', S.mode === 'video');
+  setTimeout(() => { sizeCanvas(); if (!S.recording) drawTakeWave(); }, 60);
 }
 
 /* ---------- إعادة ترميز الفيديو للقص ---------- */
@@ -1738,6 +1842,63 @@ async function startUpload() {
   }
 }
 
+
+/* ---------- عد تنازلي ---------- */
+async function beginRecording() {
+  if (S.recording) return;
+  const n = Number(S.countdown || 0);
+  if (!n) return startRecording();
+  const cd = el.countdown;
+  cd.classList.add('show');
+  for (let i = n; i > 0; i--) {
+    cd.textContent = String(i);
+    await new Promise((r) => setTimeout(r, 1000));
+    if (S.recording) break;
+  }
+  cd.classList.remove('show');
+  cd.textContent = '';
+  return startRecording();
+}
+
+/* ---------- تكبير التايم لاين ---------- */
+function bumpZoom(f) {
+  if (!el.zoom) return;
+  const v = Math.max(1, Math.min(12, Number(el.zoom.value) * f));
+  el.zoom.value = String(v);
+  el.zoom.dispatchEvent(new Event('input'));
+}
+
+/* ---------- قص مقطع جديد من التيك ---------- */
+async function cutTake() {
+  const t = getSelected();
+  if (!t) return toast('اختار تيك الأول.');
+  if (!t.audioBlob) return toast('التيك ده مفيهوش صوت يتقص.');
+  if (!t.trim) return toast('حدد بداية و نهاية على الموجة الأول.');
+  const a = t.trim.a, b = t.trim.b;
+  if (b - a < 0.2) return toast('المقطع قصير أوي. وسّعه شوية.');
+  toast('بيقص…');
+  const wav = await trimAudioWav(t.audioBlob, a, b);
+  if (!wav) return toast('مش قادر أقص الصوت ده.');
+  const nt = {
+    id: 't' + Date.now().toString(36),
+    name: t.name + ' - مقصوص',
+    mode: 'audio',
+    duration: b - a,
+    createdAt: Date.now(),
+    size: wav.size,
+    videoBlob: null,
+    audioBlob: wav,
+    trim: null,
+    from: t.id,
+  };
+  nt.peaks = await peaksFromBlob(wav);
+  S.takes.unshift(nt);
+  await persist(nt);
+  renderTakes();
+  selectTake(nt.id);
+  toast('اتعمل مقطع جديد بالمقطع اللي حددته. الأصل لسه في القائمة.', 6000);
+}
+
 /* ---------- اختبار داخلي ---------- */
 async function runSelfTest() {
   const log = [];
@@ -1774,7 +1935,7 @@ async function runSelfTest() {
   document.body.appendChild(pre);
   document.title = 'SELFTEST_DONE';
 }
-window.__studio = { S, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters, publicUpload, startUpload };
+window.__studio = { S, beginRecording, cutTake, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters, publicUpload, startUpload };
 
 document.addEventListener('DOMContentLoaded', init);
 })();
