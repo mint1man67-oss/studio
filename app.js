@@ -509,8 +509,10 @@ roundRect(ctx, inx, iny, inw, inh, Math.max(4, inw * 0.036));
 ctx.clip();
 drawCover(ctx, camV, inx, iny, inw, inh, true);
 ctx.restore();
+COMP.camDrawRect = { x: inx, y: iny, w: inw, h: inh };
 drawPipFrame(ctx, camRect.x, camRect.y, camRect.w, camRect.h);
 } else {
+COMP.camDrawRect = { x: camRect.x, y: camRect.y, w: camRect.w, h: camRect.h };
 drawCover(ctx, camV, camRect.x, camRect.y, camRect.w, camRect.h, true);
 }
 };
@@ -538,6 +540,7 @@ if (ap >= 1) { COMP.t = COMP.animTo; COMP.animStart = 0; }
 COMP.t = COMP.target;
 }
 syncPipBox(W, H, side, screenRect, camRect, e);
+if (CAM_FRAME.src) { const nw = performance.now(); if (!COMP.frameAt || nw - COMP.frameAt > 90) { COMP.frameAt = nw; syncCamFrame(); } }
 }
 let PIPBOX_CACHE = { w: 0, h: 0, at: 0 };
 function syncPipBox(W, H, side, screenRect, camRect, e) {
@@ -559,6 +562,80 @@ box.style.top = (target.y * k) + 'px';
 box.style.width = (target.w * k) + 'px';
 box.style.height = (target.h * k) + 'px';
 }
+/* ---------- برواز الكاميرا: طبقة عرض فوق المعاينة (مش جزء من التسجيل) ---------- */
+/* لما ملف البرواز النهائي يوصل: src = اسم الملف، و inset = نِسَب الفتحة جوه الصورة (0..1) */
+const CAM_FRAME = { src: 'frame-pr.svg', inset: { x: 0.12, y: 0.10, w: 0.76, h: 0.76 } };
+function camVisibleRect() {
+const stageEl = document.getElementById('stage');
+if (!stageEl) return null;
+const st = stageEl.getBoundingClientRect();
+if (!st.width || !st.height) return null;
+if (S.screenStream && COMP.camDrawRect && COMP.cv && COMP.cv.width) {
+const k = st.width / COMP.cv.width;
+return { x: COMP.camDrawRect.x * k, y: COMP.camDrawRect.y * k, w: COMP.camDrawRect.w * k, h: COMP.camDrawRect.h * k };
+}
+/* وضع الكاميرا: البرواز 16:9 جوه الستايج، و الفيديو جوه فتحته */
+const fw = Math.min(st.width, st.height * 16 / 9);
+const fh = fw * 9 / 16;
+return { x: (st.width - fw) / 2, y: (st.height - fh) / 2, w: fw, h: fh, full: true };
+}
+function syncCamFrame() {
+const box = document.getElementById('camFrame');
+if (!box) return;
+if (!CAM_FRAME.src) { box.classList.remove('show'); return; }
+const r = camVisibleRect();
+if (!r || r.w < 8 || r.h < 8) { box.classList.remove('show'); return; }
+if (r.full) {
+const ins2 = CAM_FRAME.inset;
+box.style.left = r.x + 'px'; box.style.top = r.y + 'px';
+box.style.width = r.w + 'px'; box.style.height = r.h + 'px';
+box.classList.add('show');
+const camEl = document.getElementById('cam');
+if (camEl) {
+camEl.style.right = 'auto';
+camEl.style.bottom = 'auto';
+camEl.style.left = (r.x + ins2.x * r.w) + 'px';
+camEl.style.top = (r.y + ins2.y * r.h) + 'px';
+camEl.style.width = (ins2.w * r.w) + 'px';
+camEl.style.height = (ins2.h * r.h) + 'px';
+camEl.style.objectFit = 'contain';
+}
+return;
+}
+const ins = CAM_FRAME.inset;
+const iw = ins.w > 0 ? ins.w : 1, ih = ins.h > 0 ? ins.h : 1;
+const fw = r.w / iw, fh = r.h / ih;
+box.style.left = (r.x - ins.x * fw) + 'px';
+box.style.top = (r.y - ins.y * fh) + 'px';
+box.style.width = fw + 'px';
+box.style.height = fh + 'px';
+box.classList.add('show');
+}
+/* أداة تركيب: بتحدد صورة البرواز و نِسَب فتحته (للاستخدام وقت التركيب و الاختبار) */
+(function initCamFrame() {
+const box = document.getElementById('camFrame');
+if (!box || !CAM_FRAME.src) return;
+box.style.backgroundImage = 'url("' + CAM_FRAME.src + '")';
+const st = document.getElementById('stage');
+if (st) st.classList.add('has-frame');
+setTimeout(syncCamFrame, 0);
+})();
+window.__setCamFrame = function (src, inset) {
+const box = document.getElementById('camFrame');
+if (src !== undefined) {
+CAM_FRAME.src = src || '';
+if (box) box.style.backgroundImage = src ? 'url("' + src + '")' : 'none';
+}
+if (inset) CAM_FRAME.inset = inset;
+syncCamFrame();
+return { src: CAM_FRAME.src, inset: CAM_FRAME.inset };
+};
+window.__camFrameState = function () {
+const box = document.getElementById('camFrame');
+const r = box ? box.getBoundingClientRect() : null;
+const cam = camVisibleRect();
+return { src: CAM_FRAME.src, shown: !!(box && box.classList.contains('show')), frame: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null, cam: cam ? [Math.round(cam.x), Math.round(cam.y), Math.round(cam.w), Math.round(cam.h)] : null, inset: CAM_FRAME.inset };
+};
 function compStart() {
 ensureComp();
 if (!COMP.cv || COMP.raf) return;
