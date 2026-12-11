@@ -573,8 +573,14 @@ if (!stageEl) return null;
 const st = stageEl.getBoundingClientRect();
 if (!st.width || !st.height) return null;
 if (S.screenStream && COMP.camDrawRect && COMP.cv && COMP.cv.width) {
-const k = st.width / COMP.cv.width;
-return { x: COMP.camDrawRect.x * k, y: COMP.camDrawRect.y * k, w: COMP.camDrawRect.w * k, h: COMP.camDrawRect.h * k };
+/* الكانفس معروض بـ object-fit:contain جوه الستايج، فلازم نحسب المستطيل اللي بيتعرض فعلاً مش الستايج كله */
+const cw = COMP.cv.width, ch = COMP.cv.height;
+const ar = cw / ch, sar = st.width / st.height;
+let vw, vh;
+if (ar > sar) { vw = st.width; vh = st.width / ar; } else { vh = st.height; vw = st.height * ar; }
+const ox = (st.width - vw) / 2, oy = (st.height - vh) / 2;
+const k = vw / cw;
+return { x: ox + COMP.camDrawRect.x * k, y: oy + COMP.camDrawRect.y * k, w: COMP.camDrawRect.w * k, h: COMP.camDrawRect.h * k };
 }
 /* وضع الكاميرا: البرواز 16:9 جوه الستايج، و الفيديو جوه فتحته */
 const fw = Math.min(st.width, st.height * 16 / 9);
@@ -2021,9 +2027,11 @@ function openSaveMenu(id, anchor) {
 const t = S.takes.find(x => x.id === id); if (!t) return;
 const hasV = !!t.videoBlob, hasA = !!t.audioBlob;
 el.menu.innerHTML =
-(hasV && hasA ? '<button data-act="both">الفيديو و الصوت</button>' : '') +
+(hasV && hasA ? '<button data-act="one">صدّر ملف واحد (فيديو + صوت)</button>' : '') +
+(hasV && hasA ? '<button data-act="both">ملفين منفصلين</button>' : '') +
 (hasV ? '<button data-act="video">الفيديو لوحده</button>' : '') +
 (hasA ? '<button data-act="audio">الصوت لوحده</button>' : '') +
+'<button data-act="montage">افتح في المونتاج</button>' +
 '<button data-act="rename">غيّر الاسم</button>';
 const r = anchor.getBoundingClientRect();
 el.menu.style.top = (r.bottom + 6) + 'px';
@@ -2036,6 +2044,7 @@ const b = ev.target.closest('button'); if (!b) return;
 const id = el.menu.dataset.id;
 el.menu.classList.remove('show');
 if (b.dataset.act === 'rename') return startRename(id);
+if (b.dataset.act === 'montage') { window.open('editor.html?take=' + encodeURIComponent(id), '_blank'); toast('فتحت المونتاج في تاب جديد.', 4000); return; }
 downloadTake(id, b.dataset.act);
 });
 document.addEventListener('click', (ev) => {
@@ -2044,6 +2053,16 @@ if (!ev.target.closest('#menu') && !ev.target.closest('[data-menu]')) el.menu.cl
 async function downloadTake(id, which) {
 const t = S.takes.find(x => x.id === id);
 if (!t) return;
+if (which === 'one') {
+const blob = t.videoBlob || t.audioBlob;
+if (!blob) return toast('مفيش ملف أصدّره.');
+const base = safeName(t.name);
+const ext = blob.type.includes('mp4') ? 'mp4' : (blob.type.includes('wav') ? 'wav' : 'webm');
+toast('بيصدّر… استنى ثانية.', 2500);
+saveBlob(blob, base + '.' + ext);
+toast('اتحمّل ملف واحد جاهز للشير: ' + base + '.' + ext, 8000);
+return;
+}
 toast('بيصدّر… استنى ثانية.', 2500);
 const ex = await buildExport(t);
 const base = safeName(t.name);
