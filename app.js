@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), nameDlg: $('#nameDlg'), nameDlgInput: $('#nameDlgInput'), nameDlgTitle: $('#nameDlgTitle'), nameDlgYes: $('#nameDlgYes'), nameDlgNo: $('#nameDlgNo'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), toastBar: $('#toastBar'), trimHint: $('#trimHint'), nameDlg: $('#nameDlg'), nameDlgInput: $('#nameDlgInput'), nameDlgTitle: $('#nameDlgTitle'), nameDlgYes: $('#nameDlgYes'), nameDlgNo: $('#nameDlgNo'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -43,6 +43,15 @@ return `${m}:${String(x).padStart(2, '0')}`;
 };
 const mb = (n) => (n / 1048576).toFixed(n > 10485760 ? 0 : 1);
 let toastTimer = 0;
+function setExportProgress(p, label) {
+const bar = el.toastBar;
+if (!bar) return;
+if (p === null) { bar.classList.remove('show'); const i = bar.querySelector('i'); if (i) i.style.width = '0%'; return; }
+bar.classList.add('show');
+const i = bar.querySelector('i');
+if (i) i.style.width = Math.max(0, Math.min(100, Math.round(p * 100))) + '%';
+if (label && el.toastMsg) el.toastMsg.textContent = label;
+}
 function toast(msg, ms = 3600) {
 if (el.toastMsg) el.toastMsg.textContent = msg; else el.toast.textContent = msg;
 if (el.toastUndo && !UNDO_PENDING) el.toastUndo.hidden = true;
@@ -906,7 +915,29 @@ toast('بحاول أفتح الأجهزة…', 3000);
 const ok = await tryDevices(1, false);
 if (!ok) toast('لسه مش قادر أفتح الأجهزة. اتأكد من إذن الكاميرا و المايك من أيقونة القفل جنب العنوان.', 8000);
 }
-function renderVideoRow(t) {
+async function buildThumbs(t) {
+if (!t || !t.videoBlob || t.thumbs) return;
+t.thumbs = [];
+let v = null, url = '';
+try {
+v = document.createElement('video');
+v.muted = true;
+url = URL.createObjectURL(t.videoBlob);
+v.src = url;
+await new Promise(r => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 2500); });
+const c = document.createElement('canvas');
+c.width = 160; c.height = 90;
+const x = c.getContext('2d');
+const d = Math.max(0.2, t.duration || 1);
+for (let i = 0; i < 4; i++) {
+const at = Math.min(d * (i + 0.5) / 4, Math.max(0.05, d - 0.08));
+await new Promise(r => { v.onseeked = r; try { v.currentTime = at; } catch (e) { r(); } setTimeout(r, 700); });
+try { x.drawImage(v, 0, 0, 160, 90); t.thumbs.push(c.toDataURL('image/jpeg', 0.62)); } catch (e) { t.thumbs.push(''); }
+}
+} catch (e) { t.thumbs = []; }
+finally { try { if (url) URL.revokeObjectURL(url); } catch (e) {} }
+}
+function paintVideoRow(t) {
 const row = document.getElementById('thumbs');
 if (!row) return;
 const blocks = [...row.querySelectorAll('.tb')];
@@ -914,10 +945,25 @@ if (!blocks.length) return;
 const span = (S.view && S.view.span) ? S.view.span : 10;
 const dur = t ? (t.duration || 0) : 0;
 const filled = dur ? Math.max(1, Math.min(blocks.length, Math.round(dur / span * blocks.length))) : 0;
-blocks.forEach((b, i) => { b.classList.toggle('on', i < filled); });
+const th = (t && t.thumbs) || [];
+blocks.forEach((b, i) => {
+const on = i < filled;
+b.classList.toggle('on', on);
+if (on && th.length) {
+const fi = Math.min(th.length - 1, Math.floor(i / Math.max(1, filled) * th.length));
+const src = th[fi];
+b.style.backgroundImage = src ? 'url("' + src + '")' : '';
+b.style.backgroundSize = 'cover';
+b.style.backgroundPosition = 'center';
+} else { b.style.backgroundImage = ''; }
+});
 row.title = t ? (t.videoBlob ? 'فيديو ' + fmt(dur) : 'التيك ده صوت بس، مفيش صف فيديو') : '';
 const ph = document.getElementById('vph');
 if (ph) { if (!t || !t.videoBlob) { ph.style.display = 'none'; } }
+}
+function renderVideoRow(t) {
+paintVideoRow(t);
+if (t && t.videoBlob && !t.thumbs) { buildThumbs(t).then(() => { if (S.selectedId === t.id) paintVideoRow(t); }); }
 }
 function forceFinish() {
 try {
@@ -2085,13 +2131,19 @@ const blob = t.videoBlob || t.audioBlob;
 if (!blob) return toast('مفيش ملف أصدّره.');
 const base = safeName(t.name);
 const ext = blob.type.includes('mp4') ? 'mp4' : (blob.type.includes('wav') ? 'wav' : 'webm');
-toast('بيصدّر… استنى ثانية.', 2500);
+toast('بيصدّر… استنى ثانية.', 3000);
+setExportProgress(0.35, 'بيصدّر…');
+setTimeout(() => setExportProgress(0.8, 'بيجهّز الملف…'), 60);
 saveBlob(blob, base + '.' + ext);
+setTimeout(() => setExportProgress(1, 'خلص'), 160);
 toast('اتحمّل ملف واحد جاهز للشير: ' + base + '.' + ext, 8000);
+setTimeout(() => setExportProgress(null), 1600);
 return;
 }
-toast('بيصدّر… استنى ثانية.', 2500);
+toast('بيصدّر… استنى ثانية.', 3000);
+setExportProgress(0.15, 'بيصدّر…');
 const ex = await buildExport(t);
+setExportProgress(0.75, 'بيجهّز الملف…');
 const base = safeName(t.name);
 if (which === 'both' || which === 'video') {
 if (ex.video) saveBlob(ex.video, base + '-video.' + (ex.video.type.includes('mp4') ? 'mp4' : 'webm'));
@@ -2104,6 +2156,8 @@ else toast('التيك ده مفيش فيه صوت.');
 const saved = [];
 if ((which === 'both' || which === 'video') && ex.video) saved.push(base + '-video.' + (ex.video.type.includes('mp4') ? 'mp4' : 'webm'));
 if ((which === 'both' || which === 'audio') && ex.audio) saved.push(base + '-audio.' + (ex.audio.type.includes('wav') ? 'wav' : 'webm'));
+setExportProgress(1, 'خلص');
+setTimeout(() => setExportProgress(null), 1600);
 if (saved.length) toast('اتحمّل: ' + saved.join(' + ') + (saved.length > 1 ? ' — لو المتصفح منع التاني، اسمح بالتحميل المتعدد و جرّب تاني.' : ''), 7000);
 if (ex.cut) setTimeout(() => toast(ex.videoExact || ex.audioExact ? 'اتحفظ بالمقطع اللي حددته.' : 'المقطع اتحفظ من غير قص دقيق، و هبعت معاه نقاط القص.', 5000), 7200);
 }
