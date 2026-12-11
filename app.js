@@ -339,6 +339,9 @@ if (el.idle) el.idle.style.display = '';
 }
 /* ---------- تركيب الشاشة + الكاميرا ---------- */
 const PIP_FRAME_URI = 'frame.svg';
+/* صور حركة التبديل (نص شمال + نص يمين) — تتغير من هنا بس لما توصل من بيكاسو */
+const SWAP_HALVES = { left: '', right: '', ms: 400, ease: 'out' };
+function swapHalvesReady() { return !!(SWAP_HALVES.left && SWAP_HALVES.right); }
 /* فتحة الكاميرا في البرواز (نِسَب من الصورة 1024) — مستطيل بنسبة الرسمة 729×672 */
 const PIP_RECT = { x: 148 / 1024, y: 150 / 1024, w: 729 / 1024, h: 672 / 1024 };
 (function loadPipFrame() {
