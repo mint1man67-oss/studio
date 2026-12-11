@@ -329,6 +329,10 @@ if (S.screenStream) {
 S.screenStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
 S.screenStream = null;
 }
+/* شيل عنصر الشاشة المخفي من الـDOM خالص */
+try { const sv = document.getElementById('screenSrc'); if (sv) { sv.srcObject = null; sv.remove(); } } catch (e) {}
+COMP.animStart = 0; COMP.t = 0; COMP.target = 0;
+try { const bx = document.getElementById('pipBox'); if (bx) { bx.classList.remove('show'); bx.classList.remove('anim'); } } catch (e) {}
 if (S.mode === 'screen') {
 try { el.video.pause(); } catch (e) {}
 el.video.removeAttribute('src');
@@ -341,7 +345,8 @@ if (el.idle) el.idle.style.display = '';
 /* مكان واحد لصورة البرواز: لما رسمة 16:9 الجديدة توصل، استبدل frame.svg بيها (نفس الاسم) */
 const PIP_FRAME_URI = 'frame.svg';
 /* صور حركة التبديل (نص شمال + نص يمين) — تتغير من هنا بس لما توصل من بيكاسو */
-const SWAP_HALVES = { left: (window.SWAP_HALVES_ART || {}).left || '', right: (window.SWAP_HALVES_ART || {}).right || '', ms: 520 };
+const SWAP_MS = 760;
+const SWAP_HALVES = { left: (window.SWAP_HALVES_ART || {}).left || '', right: (window.SWAP_HALVES_ART || {}).right || '', ms: SWAP_MS };
 function swapHalvesReady() { return !!(SWAP_HALVES.left && SWAP_HALVES.right); }
 /* فتحة الكاميرا في البرواز (نِسَب من الصورة 1024) — مستطيل بنسبة الرسمة 729×672 */
 const PIP_RECT = { x: 0.12, y: 0.10, w: 0.76, h: 0.76 };
@@ -364,7 +369,7 @@ window.PIP_FRAME_IMG.naturalWidth = side;
 im.src = PIP_FRAME_URI;
 } catch (e) {}
 })();
-const COMP = { cv: null, ctx: null, raf: 0, t: 0, target: 0, drag: null, free: null, swapAt: 0, swapLeft: null, swapRight: null };
+const COMP = { cv: null, ctx: null, raf: 0, t: 0, target: 0, drag: null, free: null, swapAt: 0, swapLeft: null, swapRight: null, animStart: 0, animFrom: 0, animTo: 0 };
 /* تحميل نصين حركة التبديل */
 (function loadSwapHalves() {
 const mk = (uri, key) => {
@@ -511,10 +516,9 @@ drawCover(ctx, camV, camRect.x, camRect.y, camRect.w, camRect.h, true);
 /* عند التبديل: الشاشة تختفي خالص لما الكاميرا تكبر (مفيش PiP صغيرة للشاشة) */
 if (e < 0.5) { drawScreen(); drawCam(); } else { drawCam(); }
 /* نصين التبديل: بيتحركوا برّه شمال و يمين و بيكشفوا اللي تحتيهم */
-if (COMP.swapAt) {
-const dur = SWAP_HALVES.ms || 330;
-const p = Math.min(1, (performance.now() - COMP.swapAt) / dur);
-const k = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+if (COMP.animStart) {
+const p = Math.min(1, (performance.now() - COMP.animStart) / SWAP_MS);
+const k = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 const sc = Math.max(W / 1024, H / 576);
 const pw = 1024 * sc, ph = 576 * sc;
 const ox = (W - pw) / 2, oy = (H - ph) / 2, half = pw / 2;
@@ -524,21 +528,31 @@ if (COMP.swapRight) ctx.drawImage(COMP.swapRight, ox + half + half * k, oy, half
 ctx.restore();
 if (p >= 1) COMP.swapAt = 0;
 }
-if (Math.abs(COMP.t - COMP.target) > 0.002) {
-COMP.t += (COMP.target - COMP.t) * 0.14 + (COMP.target > COMP.t ? 0.01 : -0.01);
-COMP.t = Math.max(0, Math.min(1, COMP.t));
-} else COMP.t = COMP.target;
+if (COMP.animStart) {
+const ap = Math.min(1, (performance.now() - COMP.animStart) / SWAP_MS);
+const ak = ap < 0.5 ? 4 * ap * ap * ap : 1 - Math.pow(-2 * ap + 2, 3) / 2;
+COMP.t = COMP.animFrom + (COMP.animTo - COMP.animFrom) * ak;
+if (ap >= 1) { COMP.t = COMP.animTo; COMP.animStart = 0; }
+} else {
+COMP.t = COMP.target;
+}
 syncPipBox(W, H, side, screenRect, camRect, e);
 }
+let PIPBOX_CACHE = { w: 0, h: 0, at: 0 };
 function syncPipBox(W, H, side, screenRect, camRect, e) {
 const box = document.getElementById('pipBox');
 const stage = document.getElementById('stage');
 if (!box || !stage) return;
-if (!S.screenStream) { box.classList.remove('show'); return; }
-const r = stage.getBoundingClientRect();
-const k = r.width / W;
-const target = e < 0.5 ? camRect : screenRect;
+/* مفيش شاشة أو الكاميرا هي الكبيرة: مفيش مربع خالص */
+if (!S.screenStream || e >= 0.5) { box.classList.remove('show'); box.classList.remove('anim'); return; }
+const now = performance.now();
+if (now - PIPBOX_CACHE.at > 250 || PIPBOX_CACHE.w !== stage.clientWidth) {
+PIPBOX_CACHE = { w: stage.clientWidth, h: stage.clientHeight, at: now };
+}
+const k = PIPBOX_CACHE.w / W;
+const target = camRect;
 box.classList.add('show');
+box.classList.toggle('anim', !!COMP.animStart);
 box.style.left = (target.x * k) + 'px';
 box.style.top = (target.y * k) + 'px';
 box.style.width = (target.w * k) + 'px';
@@ -559,12 +573,14 @@ if (box) box.classList.remove('show');
 function setSwap(on) {
 S.pipSwap = !!on;
 COMP.target = on ? 1 : 0;
-/* بدّل فورًا و خلّي النصين يتحركوا برّه — كل مرة، في الاتجاهين */
-if (swapHalvesReady() && S.screenStream) {
-COMP.t = COMP.target;
-COMP.swapAt = performance.now();
-}
+/* أنيميشن واحد بالوقت (مش لكل فريم) عشان يبقى ناعم و ميتعلقش */
+COMP.animFrom = COMP.t;
+COMP.animTo = COMP.target;
+COMP.animStart = performance.now();
+if (swapHalvesReady() && S.screenStream) COMP.swapAt = COMP.animStart;
+if (!S.screenStream) { COMP.animStart = 0; COMP.t = COMP.target; }
 window.__swapDbg = { on: S.pipSwap, at: COMP.swapAt, l: !!COMP.swapLeft, r: !!COMP.swapRight, stream: !!S.screenStream };
+window.__swapState = () => ({ t: COMP.t, target: COMP.target, animStart: COMP.animStart, ms: SWAP_MS, boxShown: !!(document.getElementById('pipBox') || {}).classList && document.getElementById('pipBox').classList.contains('show') });
 const lbl = document.getElementById('swapLbl');
 if (lbl) lbl.textContent = on ? 'شاشة كبيرة' : 'كاميرا كبيرة';
 localStorage.setItem('pip_swap', on ? '1' : '0');
