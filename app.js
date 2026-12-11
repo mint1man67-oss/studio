@@ -564,12 +564,18 @@ const now = performance.now();
 if (now - PIPBOX_CACHE.at > 250 || PIPBOX_CACHE.w !== stage.clientWidth) {
 PIPBOX_CACHE = { w: stage.clientWidth, h: stage.clientHeight, at: now };
 }
-const k = PIPBOX_CACHE.w / W;
+/* الكانفس معروض بـ object-fit:contain، فالمربع لازم يتحسب على المستطيل اللي بيتعرض فعلاً */
+const stW = stage.clientWidth, stH = stage.clientHeight;
+const ar = W / H, sar = stW / stH;
+let vw, vh;
+if (ar > sar) { vw = stW; vh = stW / ar; } else { vh = stH; vw = stH * ar; }
+const ox = (stW - vw) / 2, oy = (stH - vh) / 2;
+const k = vw / W;
 const target = camRect;
 box.classList.add('show');
 box.classList.toggle('anim', !!COMP.animStart);
-box.style.left = (target.x * k) + 'px';
-box.style.top = (target.y * k) + 'px';
+box.style.left = (ox + target.x * k) + 'px';
+box.style.top = (oy + target.y * k) + 'px';
 box.style.width = (target.w * k) + 'px';
 box.style.height = (target.h * k) + 'px';
 }
