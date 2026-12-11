@@ -340,7 +340,7 @@ if (el.idle) el.idle.style.display = '';
 /* ---------- تركيب الشاشة + الكاميرا ---------- */
 const PIP_FRAME_URI = 'frame.svg';
 /* صور حركة التبديل (نص شمال + نص يمين) — تتغير من هنا بس لما توصل من بيكاسو */
-const SWAP_HALVES = { left: '', right: '', ms: 400, ease: 'out' };
+const SWAP_HALVES = { left: (window.SWAP_HALVES_ART || {}).left || '', right: (window.SWAP_HALVES_ART || {}).right || '', ms: 330 };
 function swapHalvesReady() { return !!(SWAP_HALVES.left && SWAP_HALVES.right); }
 /* فتحة الكاميرا في البرواز (نِسَب من الصورة 1024) — مستطيل بنسبة الرسمة 729×672 */
 const PIP_RECT = { x: 148 / 1024, y: 150 / 1024, w: 729 / 1024, h: 672 / 1024 };
@@ -363,7 +363,16 @@ window.PIP_FRAME_IMG.naturalWidth = side;
 im.src = PIP_FRAME_URI;
 } catch (e) {}
 })();
-const COMP = { cv: null, ctx: null, raf: 0, t: 0, target: 0, drag: null, free: null };
+const COMP = { cv: null, ctx: null, raf: 0, t: 0, target: 0, drag: null, free: null, swapAt: 0, swapLeft: null, swapRight: null };
+/* تحميل نصين حركة التبديل */
+(function loadSwapHalves() {
+const mk = (uri, key) => {
+if (!uri) return;
+try { const im = new Image(); im.onload = () => { COMP[key] = im; }; im.src = uri; } catch (e) {}
+};
+mk(SWAP_HALVES.left, 'swapLeft');
+mk(SWAP_HALVES.right, 'swapRight');
+})();
 function ensureComp() {
 if (COMP.cv) return;
 COMP.cv = document.getElementById('compCanvas');
@@ -486,6 +495,20 @@ if (e < 0.5) { drawScreen(); drawCam(); } else { drawCam(); }
 if (e >= 0.5 && screenV) {
 drawPipFrame(ctx, screenRect.x, screenRect.y, screenRect.w, screenRect.h);
 }
+/* نصين التبديل: بيتحركوا برّه شمال و يمين و بيكشفوا اللي تحتيهم */
+if (COMP.swapAt) {
+const dur = SWAP_HALVES.ms || 330;
+const p = Math.min(1, (performance.now() - COMP.swapAt) / dur);
+const k = 1 - Math.pow(1 - p, 3);
+const sc = Math.max(W / 1024, H / 576);
+const pw = 1024 * sc, ph = 576 * sc;
+const ox = (W - pw) / 2, oy = (H - ph) / 2, half = pw / 2;
+ctx.save();
+if (COMP.swapLeft) ctx.drawImage(COMP.swapLeft, ox - half * k, oy, half, ph);
+if (COMP.swapRight) ctx.drawImage(COMP.swapRight, ox + half + half * k, oy, half, ph);
+ctx.restore();
+if (p >= 1) COMP.swapAt = 0;
+}
 if (Math.abs(COMP.t - COMP.target) > 0.002) {
 COMP.t += (COMP.target - COMP.t) * 0.14 + (COMP.target > COMP.t ? 0.01 : -0.01);
 COMP.t = Math.max(0, Math.min(1, COMP.t));
@@ -521,6 +544,11 @@ if (box) box.classList.remove('show');
 function setSwap(on) {
 S.pipSwap = !!on;
 COMP.target = on ? 1 : 0;
+/* لو صور التبديل موجودة: بدّل فورًا و خلّي النصين يتحركوا برّه */
+if (swapHalvesReady() && COMP.swapLeft && COMP.swapRight && S.screenStream) {
+COMP.t = COMP.target;
+COMP.swapAt = performance.now();
+}
 const lbl = document.getElementById('swapLbl');
 if (lbl) lbl.textContent = on ? 'شاشة كبيرة' : 'كاميرا كبيرة';
 localStorage.setItem('pip_swap', on ? '1' : '0');
