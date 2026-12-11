@@ -133,7 +133,7 @@ main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #toast #toastUndo{margin-inline-start:12px;padding:3px 12px;border-radius:7px;border:1px solid #3d5a49;background:#16241c;color:#7ee0a8;font:inherit;font-weight:600;cursor:pointer}
 #toast #toastUndo:hover{background:#1d3327}
-body:has(#toast.show){padding-bottom:44px}
+/* شريط التسجيل ثابت مكانه — الرسائل مش بتزقّه */
 body{transition:padding-bottom .2s}
 @media (max-width:760px){
 header{height:50px;padding:0 10px;gap:8px}
