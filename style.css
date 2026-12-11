@@ -393,7 +393,7 @@ body:has(#toast.show) .app{padding-top:58px}
 .card-h b{color:var(--text);font-size:13px;font-weight:600;letter-spacing:-.1px}
 .card-h .num{margin-right:auto;font-size:10.5px}
 .modes.scenes{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:none;border:0;padding:0;margin:0}
-.modes.scenes button{min-width:0;white-space:normal;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:47px;border-radius:9px;border:1px solid var(--line);background:var(--chip);color:var(--muted);font-size:11.5px;padding:0;white-space:nowrap}
+.modes.scenes button{position:relative;min-width:0;line-height:1.2;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:47px;border-radius:9px;border:1px solid var(--line);background:var(--chip);color:var(--muted);font-size:11.5px;padding:0;white-space:nowrap}
 .modes.scenes button .k{position:absolute;left:6px;top:4px;font-size:9px;opacity:.6}
 .modes.scenes button.on{background:var(--on-bg);border-color:var(--on-bd);color:var(--on-ink);box-shadow:var(--on-shadow);font-weight:600}
 .src-row{display:flex;align-items:center;gap:8px;margin-bottom:5px}
