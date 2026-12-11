@@ -126,7 +126,7 @@ main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
 .lv i.warn{background:var(--amber)}
 
 /* toast */
-#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);background:#1b2430;border:1px solid #33404f;color:#e9edf4;padding:11px 18px;border-radius:11px;font-size:12.5px;opacity:0;pointer-events:none;transition:.22s;z-index:50;max-width:88vw;text-align:center;line-height:1.6}
+#toast{position:fixed;bottom:78px;left:50%;transform:translateX(-50%) translateY(16px);background:#1b2430;border:1px solid #33404f;color:#e9edf4;padding:11px 18px;border-radius:11px;font-size:12.5px;opacity:0;pointer-events:none;transition:.22s;z-index:50;max-width:88vw;text-align:center;line-height:1.6}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 @media (max-width:760px){
@@ -233,6 +233,11 @@ dialog{max-height:88vh;overflow:auto}
 .countdown.show{display:flex}
 /* وضع الصوت: التايم لاين هو الشاشة */
 body.audio-mode .previewrow{display:none}
+body.audio-mode .maincol{overflow:hidden}
+body.audio-mode .timeline .track{align-items:stretch}
+body.audio-mode .timeline .tlabel{align-self:flex-start;padding-top:9px;width:56px;flex:0 0 56px}
+body.audio-mode .ruler{margin-inline-start:66px}
+body.audio-mode .aud{min-height:0!important}
 body.audio-mode .maincol .timeline{flex:1;display:flex;flex-direction:column;min-height:0}
 body.audio-mode .timeline .track{flex:1;min-height:0}
 body.audio-mode .aud{flex:1;height:auto;min-height:220px}
@@ -250,6 +255,24 @@ body.audio-mode .ruler{font-size:11px;padding-bottom:7px}
 .linkbody .linkrow .lk{display:block;font-size:10px;color:var(--dim);margin-bottom:3px}
 dialog#setDlg .srv,#setDlg .srv{border:0;padding:0;background:none;margin-top:6px}
 dialog#linkDlg{width:min(540px,94vw)}
+
+.backbtn{display:none;position:absolute;bottom:12px;left:12px;z-index:6;background:var(--acc);color:#07110b;border:0;border-radius:10px;padding:9px 14px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.backbtn:hover{filter:brightness(1.06)}
+.backbtn.show{display:inline-block}
+
+/* settings page */
+.page{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+.page[hidden]{display:none}
+.pagehead{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.pagehead h2{margin:0;font-size:16px}
+.backlink{background:#1b2230;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600}
+.backlink:hover{background:#232c3c}
+.pagebody{flex:1;overflow:auto;padding:16px 18px 40px;max-width:760px;width:100%;margin:0 auto}
+.pagebody .setsec{margin-bottom:18px}
+.pagebody .setsec>b{display:block;font-size:13px;color:var(--acc,#35e08a);margin-bottom:8px}
+
+.back2{display:none;background:var(--green);color:#07110b;border-radius:9px;padding:6px 12px;font-size:12px;font-weight:700;margin-inline-start:8px}
+.back2.show{display:inline-block}
 </style>
 </head>
 <body>
@@ -271,6 +294,7 @@ dialog#linkDlg{width:min(540px,94vw)}
   <div class="col maincol">
     <div class="previewrow">
       <div class="stage" id="stage">
+      <button id="backBtn" class="backbtn" type="button">رجوع للكاميرا ←</button>
         <video id="cam" playsinline muted></video>
         <canvas id="waveBig" class="wavebig"></canvas>
         <div class="idle" id="idle">
@@ -293,7 +317,7 @@ dialog#linkDlg{width:min(540px,94vw)}
 
     <div class="panel timeline">
       <div class="tl-head">
-        <b>الخط الزمني</b><span class="sp"></span>
+        <b>الخط الزمني</b><button id="backBtn2" class="back2" type="button">رجوع للكاميرا ←</button><span class="sp"></span>
         <div class="trimbadge" id="trimInfo">المقطع كامل</div>
         <button class="cutbtn" id="cutBtn" type="button">اقص المقطع</button>
         <div class="zoom"><button class="zbtn" id="zOut" type="button">−</button><input id="zoom" type="range" min="1" max="12" step="0.5" value="1"><button class="zbtn" id="zIn" type="button">+</button></div>
@@ -362,8 +386,13 @@ dialog#linkDlg{width:min(540px,94vw)}
   <div class="ghrow"><button type="button" class="ghbtn" id="ghTest">جرّب</button><span id="ghMsg"></span></div>
   <div class="ghrow"><button type="button" class="ghbtn primary" id="ghSave">حفظ</button><button type="button" class="ghbtn" id="ghClose">إلغاء</button></div>
 </dialog>
-<dialog id="setDlg">
-  <h3>الإعدادات</h3>
+<section id="setPage" class="page" hidden>
+  <div class="pagehead">
+    <button type="button" class="backlink" id="setBack">→ رجوع</button>
+    <h2>الإعدادات</h2>
+  </div>
+  <div class="pagebody">
+  
   <div class="setsec"><b>الأجهزة</b><div id="devSlot"></div></div>
   <div class="setsec"><b>التسجيل</b>
     
@@ -397,8 +426,11 @@ dialog#linkDlg{width:min(540px,94vw)}
     </div>
     <div id="links" class="links"></div>
   </div>
-  <div class="ghrow"><button type="button" class="ghbtn primary" id="setSave">تم</button></div>
-</dialog>
+  
+
+    <div class="ghrow" style="margin-top:14px"><button type="button" class="ghbtn primary" id="setSave">تم</button></div>
+  </div>
+</section>
 <div class="countdown" id="countdown"></div>
 <dialog id="linkDlg">
   <h3>اترفع</h3>
@@ -418,7 +450,7 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 const el = {
   modeBtns: $$('.modes button'),
   statusDot: $('#statusDot'), statusTxt: $('#statusTxt'),
-  stage: $('#stage'), video: $('#cam'), waveBig: $('#waveBig'), idle: $('#idle'),
+  stage: $('#stage'), backBtn: $('#backBtn'), backBtn2: $('#backBtn2'), video: $('#cam'), waveBig: $('#waveBig'), idle: $('#idle'),
   recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
   vumBars: $$('#vum .bar'),
   ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
@@ -431,7 +463,7 @@ const el = {
   toast: $('#toast'),
   ghDlg: $('#ghDlg'), ghToken: $('#ghToken'), ghRepo: $('#ghRepo'), ghMsg: $('#ghMsg'),
   fsBtn: $('#fsBtn'), silence: $('#silence'), trkVideo: $('[data-trk="video"]'), trkAudio: $('[data-trk="audio"]'), trimov: $('#trimov'), dimA: $('#dimA'), dimB: $('#dimB'), tsel: $('#tsel'), trimInfo: $('#trimInfo'), menu: $('#menu'),
-  setBtn: $('#setBtn'), linkDlg: $('#linkDlg'), linkBody: $('#linkBody'), linkClose: $('#linkClose'), setDlg: $('#setDlg'), setSave: $('#setSave'), fmtSel: $('#fmtSel'), cntSel: $('#cntSel'), waySel2: $('#waySel2'), cutBtn: $('#cutBtn'), zIn: $('#zIn'), zOut: $('#zOut'), countdown: $('#countdown'),
+  setBtn: $('#setBtn'), linkDlg: $('#linkDlg'), linkBody: $('#linkBody'), linkClose: $('#linkClose'), setDlg: $('#setPage'), setPage: $('#setPage'), setBack: $('#setBack'), setSave: $('#setSave'), fmtSel: $('#fmtSel'), cntSel: $('#cntSel'), waySel2: $('#waySel2'), cutBtn: $('#cutBtn'), zIn: $('#zIn'), zOut: $('#zOut'), countdown: $('#countdown'),
   ghSave: $('#ghSave'), links: $('#links'), waySel: $('#waySel'), qualSel: $('#qualSel'), qinfo: $('#qinfo'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
 };
 
@@ -595,7 +627,7 @@ function meterLoop() {
   const level = Math.min(1, rms * 3.2);
   paintMeter(level);
   trackSilence(rms);
-  if (S.recording) pushLive(buf);
+  if (S.recording || (S.mode === 'audio' && !S.selectedId)) pushLive(buf);
   S.meterRAF = requestAnimationFrame(meterLoop);
 }
 
@@ -728,6 +760,7 @@ async function startRecording() {
   }
 
   S.recording = true;
+  syncBackBtn();
   S.startedAt = performance.now();
   el.stage.classList.add('live');
   el.stage.classList.toggle('audio-mode', S.mode === 'audio');
@@ -751,6 +784,7 @@ function tickTimer() {
 function stopRecording() {
   if (!S.recording) return;
   S.recording = false;
+  syncBackBtn();
   clearInterval(S.timerId);
   const elapsed = (performance.now() - S.startedAt) / 1000;
   el.stage.classList.remove('live');
@@ -934,6 +968,39 @@ function stopPlayback() {
 /* ---------- التيكات ---------- */
 function getSelected() { return S.takes.find(t => t.id === S.selectedId) || null; }
 
+function syncBackBtn() {
+  const on = !!S.selectedId && !S.recording;
+  if (el.backBtn) el.backBtn.classList.toggle('show', on);
+  if (el.backBtn2) el.backBtn2.classList.toggle('show', on);
+}
+
+async function backToCamera() {
+  if (S.recording) { toast('اقفل التسجيل الأول.'); return; }
+  stopPlayback();
+  S.selectedId = null;
+  S.peaks = null;
+  S.dur = 0;
+  S.view = { start: 0, span: 10, playhead: 0 };
+  clearTimelineCanvas();
+  if (el.ruler) el.ruler.innerHTML = '';
+  const camLive = !!(S.camStream && S.camStream.getVideoTracks().some(t => t.readyState === 'live'));
+  const micLive = !!(S.micStream && S.micStream.getAudioTracks().some(t => t.readyState === 'live'));
+  if (!camLive || !micLive) { await openDevices(); }
+  try { el.video.pause(); } catch (e) {}
+  el.video.removeAttribute('src');
+  el.video.srcObject = S.camStream || null;
+  el.video.muted = true;
+  if (S.camStream) el.video.play().catch(() => {});
+  S.videoPlaying = false;
+  el.stage.classList.toggle('audio-mode', S.mode === 'audio');
+  if (el.idle) el.idle.style.display = S.mode === 'audio' ? 'none' : (S.camStream ? 'none' : '');
+  el.tcode.innerHTML = '<b>0:00</b> / 0:00';
+  renderTakes();
+  syncBackBtn();
+  requestAnimationFrame(refitCanvas);
+  toast('رجعت للكاميرا.');
+}
+
 function selectTake(id) {
   stopPlayback();
   S.selectedId = id;
@@ -954,8 +1021,9 @@ function selectTake(id) {
   }
   el.stage.classList.toggle('audio-mode', take ? take.mode === 'audio' : S.mode === 'audio');
   renderTakes();
-  drawTakeWave();
+  requestAnimationFrame(() => { sizeCanvas(); drawTakeWave(); });
   el.tcode.innerHTML = '<b>0:00</b> / ' + fmt(S.dur);
+  syncBackBtn();
 }
 
 let rendering = false;
@@ -1077,14 +1145,17 @@ function bind() {
   }
   // نقل لوحة الأجهزة جوه الإعدادات
   if (el.linkClose) el.linkClose.addEventListener('click', () => el.linkDlg.close());
+  if (el.backBtn) el.backBtn.addEventListener('click', () => backToCamera());
+  if (el.backBtn2) el.backBtn2.addEventListener('click', () => backToCamera());
   const devPanel = document.querySelector('.panel.dev');
   const devSlot = document.getElementById('devSlot');
   if (devPanel && devSlot) { devPanel.classList.remove('panel'); devPanel.classList.add('devmoved'); devSlot.appendChild(devPanel); }
+  if (el.setBack) el.setBack.addEventListener('click', () => closeSettings());
   if (el.setBtn) el.setBtn.addEventListener('click', () => {
     if (el.fmtSel) el.fmtSel.value = S.format || 'webm';
     if (el.cntSel) el.cntSel.value = String(S.countdown || 0);
     if (el.waySel2) el.waySel2.value = S.uploadWay || 'public';
-    el.setDlg.showModal();
+    el.setDlg.hidden = false;
   });
   if (el.setSave) el.setSave.addEventListener('click', () => {
     S.format = el.fmtSel ? el.fmtSel.value : 'webm';
@@ -1095,7 +1166,8 @@ function bind() {
     localStorage.setItem('upload_way', S.uploadWay);
     if (el.waySel) el.waySel.value = S.uploadWay;
     ghUI();
-    el.setDlg.close();
+    el.setDlg.hidden = true;
+    refitCanvas();
     toast('الإعدادات اتحفظت.');
   });
   if (el.waySel2) el.waySel2.addEventListener('change', () => {
@@ -1148,11 +1220,26 @@ function bind() {
   document.addEventListener('keydown', (ev) => {
     if (ev.key === 'Escape') { toggleFull(false); }
     if (ev.key === 'Escape' && S.playing) stopPlayback();
+    if (ev.key === 'Escape' && el.setPage && !el.setPage.hidden) { closeSettings(); return; }
+    if (ev.key === 'Escape' && S.selectedId && !S.recording && !document.querySelector('dialog[open]')) backToCamera();
     if (ev.code === 'Space' && ev.target.tagName !== 'SELECT' && ev.target.tagName !== 'INPUT') {
       ev.preventDefault();
       S.recording ? stopRecording() : beginRecording();
     }
   });
+}
+
+function refitCanvas() {
+  sizeCanvas();
+  if (S.recording) { drawLive(); if (S.mode === 'audio') drawBig(); }
+  else if (S.selectedId) drawTakeWave();
+  else if (S.mode === 'audio') drawBig();
+}
+
+function closeSettings() {
+  if (!el.setPage) return;
+  el.setPage.hidden = true;
+  refitCanvas();
 }
 
 function sizeCanvas() {
@@ -1168,7 +1255,11 @@ function sizeCanvas() {
 async function init() {
   bind();
   sizeCanvas();
-  window.addEventListener('resize', () => { sizeCanvas(); if (S.recording) drawLive(); else drawTakeWave(); });
+  window.addEventListener('resize', refitCanvas);
+  try {
+    const ro = new ResizeObserver(() => refitCanvas());
+    [el.aud, el.stage].forEach(n => n && ro.observe(n));
+  } catch (e) {}
   S.format = localStorage.getItem('fmt') || 'webm';
   S.countdown = Number(localStorage.getItem('countdown') || 0);
   db = await openDB();
@@ -1395,6 +1486,7 @@ el.fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFull(); }
 /* ---------- إظهار المسارات حسب الوضع ---------- */
 function applyMode() {
   document.body.classList.toggle('audio-mode', S.mode === 'audio');
+  requestAnimationFrame(refitCanvas);
   if (el.trkVideo) el.trkVideo.classList.toggle('hide', S.mode === 'audio');
   if (el.trkAudio) el.trkAudio.classList.toggle('hide', S.mode === 'video');
   const vum = document.getElementById('vum');
@@ -1948,7 +2040,8 @@ async function runSelfTest() {
   document.body.appendChild(pre);
   document.title = 'SELFTEST_DONE';
 }
-window.__studio = { S, beginRecording, cutTake, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters, publicUpload, startUpload };
+window.__studio = {
+  backToCamera, refitCanvas, closeSettings, S, beginRecording, cutTake, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters, publicUpload, startUpload };
 
 document.addEventListener('DOMContentLoaded', init);
 })();
