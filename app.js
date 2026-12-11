@@ -913,12 +913,56 @@ row.title = t ? (t.videoBlob ? 'فيديو ' + fmt(dur) : 'التيك ده صو�
 const ph = document.getElementById('vph');
 if (ph) { if (!t || !t.videoBlob) { ph.style.display = 'none'; } }
 }
+function forceFinish() {
+try {
+const elapsed = ((S.paused ? S.pauseAt : performance.now()) - (S.startedAt || performance.now())) / 1000;
+S.recording = false;
+S.paused = false;
+clearInterval(S.timerId);
+if (recovTimer) { clearInterval(recovTimer); recovTimer = null; }
+el.stage.classList.remove('live');
+el.recBtn.classList.remove('stop');
+el.stopBtn.disabled = true;
+S.recorders.forEach(r => { try { if (r.rec && r.rec.state !== 'inactive') r.rec.stop(); } catch (e) {} });
+setTimeout(() => { finalizeTake(elapsed); }, 600);
+} catch (e) {}
+}
 function tickTimer() {
 if (S.paused) return;
 const t = (performance.now() - S.startedAt) / 1000;
 el.recTime.textContent = fmt(t);
 el.tcode.innerHTML = '<b>' + fmt(t) + '</b> / ' + fmt(t);
 document.title = '\u25CF REC ' + fmt(t) + ' \u00B7 ' + BASE_TITLE;
+}
+async function finalizeTake(elapsed) {
+if (S.finalizing) return;
+S.finalizing = true;
+try {
+if (S.mode === 'screen') { try { stopScreen(); } catch (e) {} }
+const videoBlob = S.chunks.video.length ? new Blob(S.chunks.video, { type: (S.recorders.find(r => r.kind === 'video') || {}).mime || 'video/webm' }) : null;
+const audioBlob = S.chunks.audio.length ? new Blob(S.chunks.audio, { type: (S.recorders.find(r => r.kind === 'audio') || {}).mime || 'audio/webm' }) : null;
+if (!videoBlob && !audioBlob) { toast('التسجيل طلع فاضي. جرّب تاني.'); return; }
+const take = {
+id: 't' + Date.now().toString(36),
+name: stampName(new Date()),
+mode: S.mode,
+duration: elapsed || 0,
+createdAt: Date.now(),
+size: (videoBlob ? videoBlob.size : 0) + (audioBlob ? audioBlob.size : 0),
+videoBlob, audioBlob,
+};
+try { take.peaks = audioBlob ? await peaksFromBlob(audioBlob) : []; } catch (e) { take.peaks = []; }
+S.takes.unshift(take);
+await persist(take);
+renderTakes();
+selectTake(take.id);
+saveTakeToDisk(take).catch(() => {});
+updateUsage();
+const pk = take.peaks && take.peaks.peaks ? Math.max.apply(null, take.peaks.peaks.slice(0, 4000)) : 0;
+if (take.audioBlob && pk < 0.01) { take.silent = true; toast('التيك اتسجل بس الصوت ساكت. اتأكد من المايك قبل اللي بعده.', 8000); }
+else toast('خلصت. سمّي التيك أو سيب الاسم اللي جاله.');
+setTimeout(() => startRename(take.id), 300);
+} finally { S.finalizing = false; }
 }
 function stopRecording() {
 if (!S.recording) return;
@@ -941,33 +985,9 @@ const waits = S.recorders.map(({ rec, kind, mime }) => new Promise(res => {
 if (rec.state === 'inactive') return res();
 rec.onstop = () => res();
 try { rec.stop(); } catch (e) { res(); }
+setTimeout(res, 2500);
 }));
-Promise.all(waits).then(async () => {
-if (S.mode === 'screen') { try { stopScreen(); } catch (e) {} }
-const videoBlob = S.chunks.video.length ? new Blob(S.chunks.video, { type: S.recorders.find(r => r.kind === 'video')?.mime || 'video/webm' }) : null;
-const audioBlob = S.chunks.audio.length ? new Blob(S.chunks.audio, { type: S.recorders.find(r => r.kind === 'audio')?.mime || 'audio/webm' }) : null;
-if (!videoBlob && !audioBlob) { toast('التسجيل طلع فاضي. جرّب تاني.'); return; }
-const take = {
-id: 't' + Date.now().toString(36),
-name: stampName(new Date()),
-mode: S.mode,
-duration: elapsed,
-createdAt: Date.now(),
-size: (videoBlob ? videoBlob.size : 0) + (audioBlob ? audioBlob.size : 0),
-videoBlob, audioBlob,
-};
-take.peaks = audioBlob ? await peaksFromBlob(audioBlob) : [];
-S.takes.unshift(take);
-await persist(take);
-renderTakes();
-selectTake(take.id);
-saveTakeToDisk(take).catch(() => {});
-updateUsage();
-const pk = take.peaks && take.peaks.peaks ? Math.max.apply(null, take.peaks.peaks.slice(0, 4000)) : 0;
-if (take.audioBlob && pk < 0.01) { take.silent = true; toast('التيك اتسجل بس الصوت ساكت. اتأكد من المايك قبل اللي بعده.', 8000); }
-else toast('خلصت. سمّي التيك أو سيب الاسم اللي جاله.');
-setTimeout(() => startRename(take.id), 300);
-});
+Promise.all(waits).then(() => finalizeTake(elapsed));
 }
 async function peaksFromBlob(blob) {
 try {
@@ -1339,7 +1359,13 @@ if (zb) zb.addEventListener('click', () => {
 if (!S.screenStream) { toast('التكبير بيشتغل لما تكون مشارك الشاشة. اختار الشاشة الأول (زرار اختار الشاشة).', 5200); return; }
 setSwap(!S.pipSwap);
 });
-el.stopBtn.addEventListener('click', stopRecording);
+el.stopBtn.addEventListener('click', () => {
+if (!S.recording) {
+if ((S.recorders || []).some(r => r && r.rec && r.rec.state !== 'inactive')) { forceFinish(); }
+return;
+}
+stopRecording();
+});
 el.playBtn.addEventListener('click', togglePlay);
 if (el.qualSel) el.qualSel.addEventListener('change', () => { S.quality = el.qualSel.value; localStorage.setItem('quality', S.quality); openDevices(); });
 if (el.qualSel) el.qualSel.value = S.quality || 'max';
@@ -2665,16 +2691,30 @@ list.innerHTML = free.map(t =>
 if (!dlg.open) dlg.showModal();
 }
 function downloadItem(it) {
+const base = (it.name || 'file').replace(/\s+/g, '-');
+const saved = [];
 const save = (blob, ext) => {
 const a = document.createElement('a');
 a.href = URL.createObjectURL(blob);
-a.download = (it.name || 'file').replace(/\s+/g, '-') + '.' + ext;
+a.download = base + '.' + ext;
 document.body.appendChild(a); a.click(); a.remove();
 setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+saved.push(base + '.' + ext);
 };
-if (it.kind === 'image') return save(it.blob, (it.mime || 'image/png').split('/')[1] || 'png');
+if (it.kind === 'image') {
+save(it.blob, (it.mime || 'image/png').split('/')[1] || 'png');
+toast('اتحمّل: ' + saved.join(' + '), 6000);
+return;
+}
+toast('بيصدّر… استنى ثانية.', 2500);
+setTimeout(() => {
 if (it.videoBlob) save(it.videoBlob, it.videoBlob.type.includes('mp4') ? 'mp4' : 'webm');
-if (it.audioBlob) setTimeout(() => save(it.audioBlob, it.audioBlob.type.includes('mp4') ? 'm4a' : 'webm'), 400);
+if (it.audioBlob) setTimeout(() => {
+save(it.audioBlob, it.audioBlob.type.includes('mp4') ? 'm4a' : 'webm');
+toast('اتحمّل: ' + saved.join(' + ') + (saved.length > 1 ? ' — لو المتصفح منع التاني، اسمح بالتحميل المتعدد.' : ''), 7000);
+}, 500);
+else toast('اتحمّل: ' + saved.join(' + '), 6000);
+}, 60);
 }
 function buildFolderManifest() {
 const f = currentFolder();
