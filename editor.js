@@ -1923,8 +1923,10 @@
   }
   function insOpen() {
     D.inspector.classList.add('on');
-    const tlTop = D.timeline ? D.timeline.getBoundingClientRect().top : window.innerHeight - 200;
-    const maxH = Math.max(200, Math.round(tlTop - 84));
+    const tr = document.querySelector('.transport');
+    const limit = tr ? tr.getBoundingClientRect().top : (window.innerHeight - 200);
+    const topNow = parseFloat(D.inspector.style.top) || 70;
+    const maxH = Math.max(180, Math.round(limit - topNow - 10));
     D.inspector.style.maxHeight = maxH + 'px';
     const st = insPos();
     D.inspector.style.top = st.top + 'px';
@@ -1938,7 +1940,9 @@
     try { st = JSON.parse(localStorage.getItem('ed-inspos') || 'null'); } catch (e) {}
     if (!st) {
       const w = Math.min(320, Math.max(240, Math.round(window.innerWidth * 0.24)));
-      st = { left: Math.max(8, window.innerWidth - w - 16), top: 70, w: w };
+      const pv = D.previewWrap ? D.previewWrap.getBoundingClientRect() : null;
+      const right = pv ? pv.right : window.innerWidth - 16;
+      st = { left: Math.max(8, Math.round(right - w - 10)), top: 70, w: w };
     }
     return st;
   }
