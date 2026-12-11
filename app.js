@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -756,7 +756,7 @@ el.stage.classList.toggle('audio-mode', S.mode === 'audio');
 if (S.mode === 'audio') el.idle.style.display = 'none';
 el.recBtn.classList.add('stop');
 el.stopBtn.disabled = false;
-el.modeBtns.forEach(b => b.disabled = true);
+/* أزرار المصادر بتفضل شغالة عشان تطلع رسالة واضحة لو المستخدم حاول يبدّل و هو بيسجل */
 el.playhead.style.display = 'none';
 clearTimelineCanvas();
 S.recorders.forEach(r => r.rec.start(1000));
@@ -1204,7 +1204,19 @@ if (!S.takes.length) {
 el.takesList.innerHTML = '<div class="empty">لسه مفيش تسجيلات.<br>دوس الزرار الأحمر و ابدأ.</div>';
 return;
 }
-el.takesList.innerHTML = S.takes.map(t => {
+const q = (S.q || '').trim().toLowerCase();
+let list = S.takes.filter(t => {
+if (q && !(String(t.name || '').toLowerCase().includes(q))) return false;
+if (S.fType && S.fType !== 'all' && t.mode !== S.fType) return false;
+return true;
+});
+const srt = S.fSort || 'new';
+list = list.slice().sort((a, b) => srt === 'old' ? (a.createdAt || 0) - (b.createdAt || 0) : srt === 'name' ? String(a.name).localeCompare(String(b.name), 'ar') : srt === 'size' ? (b.size || 0) - (a.size || 0) : srt === 'dur' ? (b.duration || 0) - (a.duration || 0) : (b.createdAt || 0) - (a.createdAt || 0));
+if (!list.length) {
+el.takesList.innerHTML = '<div class="empty">مفيش تسجيل مطابق للبحث.<br>جرّب كلمة تانية أو «الكل».</div>';
+return;
+}
+el.takesList.innerHTML = list.map(t => {
 const sel = t.id === S.selectedId ? ' sel' : '';
 const hasA = !!(t.audioBlob || (t.videoBlob && t.videoBlob.size > 0 && !t.silent && t.mode !== 'video'));
 const kind = t.mode === 'screen' ? 'شاشة' : t.mode === 'audio' ? 'صوت' : (t.audioBlob ? (t.mode === 'both' ? 'فيديو + صوت (مسارين)' : 'فيديو + صوت') : 'فيديو');
@@ -1268,7 +1280,15 @@ const i = S.takes.findIndex(t => t.id === id);
 if (i < 0) return;
 const removed = S.takes[i];
 S.takes.splice(i, 1);
-if (S.selectedId === id) { S.selectedId = null; S.peaks = null; S.dur = 0; clearTimelineCanvas(); el.ruler.innerHTML = ''; }
+if (S.selectedId === id) {
+S.selectedId = null; S.peaks = null; S.dur = 0;
+S.view = { start: 0, span: 10, playhead: 0 };
+clearTimelineCanvas();
+if (el.ruler) el.ruler.innerHTML = '';
+if (el.tcode) el.tcode.innerHTML = '<b>0:00</b> / 0:00';
+renderVideoRow(null);
+syncBackBtn();
+}
 renderTakes();
 try { await idbDelete(id); } catch (e) {}
 showUndo(removed, i);
@@ -1324,7 +1344,7 @@ rq.onerror = () => res([]);
 /* ---------- ربط الواجهة ---------- */
 function bind() {
 el.modeBtns.forEach(b => b.addEventListener('click', async () => {
-if (S.recording) return;
+if (S.recording) { toast('مش هينفع تبدّل المصدر و انت بتسجّل. وقّف التسجيل الأول و بعدين بدّل.', 6000); return; }
 const prev = S.mode;
 S.mode = b.dataset.mode;
 if (prev === 'screen' && S.mode !== 'screen') { stopScreen(); }
@@ -1340,6 +1360,9 @@ el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginR
 if (el.pauseBtn) el.pauseBtn.addEventListener('click', togglePause);
 if (el.shotBtn) el.shotBtn.addEventListener('click', takeShot);
 if (el.retryDev) el.retryDev.addEventListener('click', retryDevicesNow);
+if (el.takeSearch) el.takeSearch.addEventListener('input', () => { S.q = el.takeSearch.value; renderTakes(); });
+if (el.takeType) el.takeType.addEventListener('change', () => { S.fType = el.takeType.value; renderTakes(); });
+if (el.takeSort) el.takeSort.addEventListener('change', () => { S.fSort = el.takeSort.value; renderTakes(); });
 if (el.toastUndo) el.toastUndo.addEventListener('click', undoDelete);
 if (el.delYes) el.delYes.addEventListener('click', () => { const id = DEL_TARGET; DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} if (id) deleteTake(id); });
 if (el.delNo) el.delNo.addEventListener('click', () => { DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} });
@@ -1581,6 +1604,7 @@ S.pipCorner = localStorage.getItem('pip_corner') || 'br';
 S.quality = localStorage.getItem('quality') || 'max';
 S.fps = Number(localStorage.getItem('fps') || 30) || 30;
 S.speed = Number(localStorage.getItem('speed') || 1) || 1;
+S.q = ''; S.fType = 'all'; S.fSort = 'new';
 if (el.spdSel) el.spdSel.value = String(S.speed);
 S.pipSwap = localStorage.getItem('pip_swap') === '1';
 setTimeout(syncZoomBtn, 0);
