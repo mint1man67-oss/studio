@@ -323,3 +323,18 @@ input{font-family:inherit}
 .expbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc97,#12a866);transition:width .2s}
 .expnote{font-size:11.5px;color:var(--dim);text-align:center;line-height:1.6}
 #scope{width:100%;height:52px;border-radius:var(--r8);border:1px solid var(--line);background:#14161b;display:block}
+
+/* ============ resizable panels ============ */
+.vsplit,.hsplit{flex:0 0 8px;background:transparent;position:relative;touch-action:none;z-index:8}
+.vsplit{margin:2px 12px 0;cursor:row-resize}
+.hsplit{cursor:col-resize;margin:0 -2px}
+.vsplit::after,.hsplit::after{
+  content:'';position:absolute;border-radius:3px;background:var(--line);transition:background .15s;
+}
+.vsplit::after{left:0;right:0;top:2px;height:3px}
+.hsplit::after{top:8px;bottom:8px;left:3px;width:3px}
+.vsplit:hover::after,.vsplit.on::after,.hsplit:hover::after,.hsplit.on::after{background:var(--mint)}
+body.resizing{user-select:none;cursor:inherit}
+body.resizing.vrow{cursor:row-resize}
+body.resizing.vcol{cursor:col-resize}
+@media (max-width:760px){.hsplit{display:none}}
