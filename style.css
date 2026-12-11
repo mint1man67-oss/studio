@@ -111,7 +111,7 @@ main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
 .tfilter{display:flex;gap:6px;align-items:center;padding:6px 8px 8px}
 .tfilter input{flex:1;min-width:0;height:26px;border-radius:8px;border:1px solid var(--line);background:#131922;color:#dfe6f0;font:inherit;font-size:11.5px;padding:0 9px}
 .tfilter input::placeholder{color:#6b7787}
-.tfilter .sel select{height:26px;font-size:11px;padding:0 2px}
+.tfilter .sel select{height:26px;font-size:11px;padding:0 4px;min-width:82px;width:auto}
 .tfilter .sel{flex:0 0 auto}
 .tact{margin-inline-start:auto;display:flex;gap:10px;align-items:center}
 .tact .iconbtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:#9fb0c4;transition:background .15s,color .15s}
