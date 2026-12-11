@@ -4,8 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>استوديو نعنع</title>
-<style>
-:root{
+<style>:root{
   --bg:#0b0d11;--panel:#12151b;--panel2:#0d1117;--line:#242b38;--txt:#e9edf4;--dim:#8a94a6;
   --green:#35e08a;--red:#ff4d4f;--amber:#ffc247;--blue:#5aa9ff;
 }
@@ -173,6 +172,37 @@ dialog input:focus{outline:none;border-color:var(--green)}
 .ghbtn.primary{background:var(--green);color:#05291a;border-color:transparent}
 .linkbtn{background:#1b2430;border:1px solid #2b3644;color:var(--green);border-radius:7px;padding:3px 9px;font-size:10.5px;white-space:nowrap}
 
+/* trim */
+.trimov{position:absolute;inset:0;pointer-events:none}
+.trimov .dim{position:absolute;top:0;bottom:0;background:rgba(5,8,12,.66);pointer-events:none}
+.trimov .tsel{position:absolute;top:0;bottom:0;border-top:2px solid var(--green);border-bottom:2px solid var(--green);pointer-events:none}
+.trimov .hnd{position:absolute;top:0;bottom:0;width:12px;background:var(--green);border-radius:3px;pointer-events:auto;cursor:ew-resize}
+.trimov .hnd[data-h=a]{right:-6px}
+.trimov .hnd[data-h=b]{left:-6px}
+.trimov .hnd:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:2px;height:14px;background:#05291a;border-radius:1px}
+.trimov.off{display:none}
+.trimbadge{font-size:10.5px;color:var(--dim);background:#161b24;border:1px solid #232b38;border-radius:7px;padding:3px 9px;direction:ltr;white-space:nowrap}
+.trimbadge.on{color:var(--green);border-color:#2a5f45;background:rgba(53,224,138,.08)}
+.menu{position:fixed;z-index:80;background:#161b24;border:1px solid #2b3644;border-radius:11px;padding:5px;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5);min-width:170px}
+.menu.show{display:block}
+.menu button{display:flex;width:100%;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;font-size:12px;color:var(--txt);text-align:right}
+.menu button:hover{background:#202834}
+.upinfo{font-size:10px;color:#5f6b7d;direction:ltr;margin-top:4px;word-break:break-all}
+
+.nminput{font-family:inherit;font-size:12px;font-weight:600;color:var(--txt);background:#0d1117;border:1px solid var(--green);border-radius:5px;padding:1px 5px;width:110px;outline:none}
+.upload.busy{background:#7a1d20;color:#ffd7d8}
+.upload.busy svg{stroke:#ffd7d8}
+
+/* شاشة كاملة */
+.fsbtn{position:absolute;bottom:12px;left:12px;display:flex;align-items:center;gap:6px;background:rgba(9,12,17,.78);border:1px solid #2c3543;border-radius:9px;color:#cfd8e5;padding:7px 11px;font-size:11.5px;z-index:5}
+.fsbtn:hover{background:#1b2430;color:#fff}
+.fsbtn .fslabel{display:none}
+.stage.full{position:fixed;inset:0;z-index:70;border-radius:0;border:0;background:#000}
+.stage.full video{object-fit:contain}
+.stage.full .fsbtn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25)}
+.stage.full .fsbtn .fslabel{display:inline}
+.stage.full .fsbtn .fsicon{display:none}
+.hide{display:none !important}
 </style>
 </head>
 <body>
@@ -201,6 +231,7 @@ dialog input:focus{outline:none;border-color:var(--green)}
         </div>
         <div class="rec" id="recBadge"><span></span> REC <b id="recTime" style="font-weight:600">0:00</b></div>
         <div class="chip" id="chip">—</div>
+        <button class="fsbtn" id="fsBtn" title="شاشة كاملة"><span class="fsicon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M20 15v5h-5M20 9V4h-5M4 15v5h5"/></svg></span><span class="fslabel">خروج</span></button>
       </div>
       <div class="panel vum" id="vum">
         <div class="bars">
@@ -214,17 +245,23 @@ dialog input:focus{outline:none;border-color:var(--green)}
     <div class="panel timeline">
       <div class="tl-head">
         <b>الخط الزمني</b><span class="sp"></span>
+        <div class="trimbadge" id="trimInfo">المقطع كامل</div>
         <div class="zoom"><span>تكبير</span><input id="zoom" type="range" min="1" max="8" step="0.5" value="1"></div>
       </div>
       <div class="ruler" id="ruler"></div>
-      <div class="track">
+      <div class="track" data-trk="video">
         <div class="tlabel"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8a94a6" stroke-width="2"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 11l7-4v10l-7-4"/></svg> فيديو</div>
         <div class="tbody thumbs" id="thumbs"><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div><div class="tb"></div></div>
       </div>
-      <div class="track">
+      <div class="track" data-trk="audio">
         <div class="tlabel"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#8a94a6" stroke-width="2"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg> صوت</div>
         <div class="tbody aud" id="aud">
           <canvas id="audCanvas"></canvas>
+          <div class="trimov" id="trimov">
+            <div class="dim" id="dimA"></div>
+            <div class="tsel" id="tsel"><i class="hnd" data-h="a"></i><i class="hnd" data-h="b"></i></div>
+            <div class="dim" id="dimB"></div>
+          </div>
           <div class="playhead" id="playhead" style="display:none"></div>
         </div>
       </div>
@@ -275,9 +312,9 @@ dialog input:focus{outline:none;border-color:var(--green)}
   <div class="ghrow"><button type="button" class="ghbtn" id="ghTest">جرّب</button><span id="ghMsg"></span></div>
   <div class="ghrow"><button type="button" class="ghbtn primary" id="ghSave">حفظ</button><button type="button" class="ghbtn" id="ghClose">إلغاء</button></div>
 </dialog>
+<div id="menu" class="menu"></div>
 <div id="toast"></div>
-<script>
-/* استوديو: تسجيل فيديو و صوت (منفصلين أو مع بعض) مع موجات و مشغل */
+<script>/* استوديو: تسجيل فيديو و صوت (منفصلين أو مع بعض) مع موجات و مشغل */
 (() => {
 'use strict';
 
@@ -299,6 +336,7 @@ const el = {
   srvBar: $('#srvBar'), srvTxt: $('#srvTxt'),
   toast: $('#toast'),
   ghDlg: $('#ghDlg'), ghToken: $('#ghToken'), ghRepo: $('#ghRepo'), ghMsg: $('#ghMsg'),
+  fsBtn: $('#fsBtn'), trkVideo: $('[data-trk="video"]'), trkAudio: $('[data-trk="audio"]'), trimov: $('#trimov'), dimA: $('#dimA'), dimB: $('#dimB'), tsel: $('#tsel'), trimInfo: $('#trimInfo'), menu: $('#menu'),
   ghSave: $('#ghSave'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
 };
 
@@ -593,7 +631,7 @@ function stopRecording() {
     if (!videoBlob && !audioBlob) { toast('التسجيل طلع فاضي. جرّب تاني.'); return; }
     const take = {
       id: 't' + Date.now().toString(36),
-      name: 'تيك ' + (S.takes.length + 1),
+      name: stampName(new Date()),
       mode: S.mode,
       duration: elapsed,
       createdAt: Date.now(),
@@ -605,7 +643,8 @@ function stopRecording() {
     await persist(take);
     renderTakes();
     selectTake(take.id);
-    toast('خلصت. التيك اتحفظ في القائمة.');
+    toast('خلصت. سمّي التيك أو سيب الاسم اللي جاله.');
+    setTimeout(() => startRename(take.id), 300);
   });
 }
 
@@ -660,6 +699,7 @@ function drawTakeWave() {
     ctx.fillRect(x, mid - hh / 2, 3, hh);
   }
   drawRuler(start, span);
+  layoutTrim();
   movePlayhead();
 }
 
@@ -695,7 +735,8 @@ function togglePlay() {
   if (S.playing) return stopPlayback();
   const take = getSelected();
   if (!take) return toast('اختار تيك الأول من القائمة.');
-  const from = S.view.playhead && S.view.playhead < take.duration - 0.05 ? S.view.playhead : 0;
+  const lo = take.trim ? take.trim.a : 0, hi = take.trim ? take.trim.b : take.duration;
+  let from = S.view.playhead && S.view.playhead > lo + 0.02 && S.view.playhead < hi - 0.05 ? S.view.playhead : lo;
   S.playing = true; S.playFrom = from; S.playStart = performance.now();
   el.playBtn.classList.add('on');
   if (take.videoBlob) {
@@ -720,7 +761,7 @@ function playLoop() {
   const take = getSelected();
   const t = currentPlayTime();
   el.tcode.innerHTML = '<b>' + fmt(t) + '</b> / ' + fmt(take ? take.duration : 0);
-  if (take && t >= take.duration) { stopPlayback(); return; }
+  if (take && t >= (take.trim ? take.trim.b : take.duration)) { stopPlayback(); return; }
   movePlayhead();
   S.playRAF = requestAnimationFrame(playLoop);
 }
@@ -751,6 +792,7 @@ function selectTake(id) {
   S.view = { start: 0, span: 10, playhead: 0 };
   S.peaks = take ? take.peaks : null;
   S.dur = take ? take.duration : 0;
+  if (take && !take.trim) take.trim = { a: 0, b: take.duration };
   if (take && take.duration) S.view.span = Math.min(10, Math.max(4, take.duration));
   if (take && take.videoBlob && !S.recording) {
     el.video.srcObject = null;
@@ -780,9 +822,9 @@ function renderTakes() {
       <div class="thumb">${t.mode === 'audio'
         ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>'
         : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 11l7-4v10l-7-4"/></svg>'}</div>
-      <div class="tinfo"><b>${t.name}</b><span>${fmt(t.duration)} · ${mb(t.size)} MB · ${kind}${t.uploaded ? ' · مرفوع' : ''}</span></div>
+      <div class="tinfo"><b class="nm" data-ren="${t.id}">${t.name}</b><span>${fmt(t.duration)} · ${mb(t.size)} MB · ${kind}${t.uploaded ? ' · مرفوع' : ''}</span></div>
       <div class="tact">
-        <button class="iconbtn" data-dl="${t.id}" title="احفظ على الجهاز"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
+        <button class="iconbtn" data-menu="${t.id}" title="حفظ / تنزيل"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg></button>
         <button class="iconbtn" data-del="${t.id}" title="امسح"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button>
       </div>
     </div>`;
@@ -865,6 +907,7 @@ function bind() {
     S.mode = b.dataset.mode;
     el.modeBtns.forEach(x => x.classList.toggle('on', x === b));
     el.stage.classList.toggle('audio-mode', S.mode === 'audio');
+    applyMode();
     await openDevices();
   }));
   el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : startRecording());
@@ -879,9 +922,11 @@ function bind() {
     drawTakeWave();
   });
   el.takesList.addEventListener('click', (ev) => {
-    const dl = ev.target.closest('[data-dl]');
+    const ren = ev.target.closest('[data-ren]');
+    if (ren) { ev.stopPropagation(); return startRename(ren.dataset.ren); }
+    const mn = ev.target.closest('[data-menu]');
+    if (mn) { ev.stopPropagation(); return openSaveMenu(mn.dataset.menu, mn); }
     const del = ev.target.closest('[data-del]');
-    if (dl) { ev.stopPropagation(); return downloadTake(dl.dataset.dl); }
     if (del) { ev.stopPropagation(); return deleteTake(del.dataset.del); }
     const row = ev.target.closest('.take');
     if (row) selectTake(row.dataset.id);
@@ -908,6 +953,7 @@ function bind() {
   el.ghClose.addEventListener('click', () => el.ghDlg.close());
   el.ghTest.addEventListener('click', testGh);
   document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') toggleFull(false);
     if (ev.code === 'Space' && ev.target.tagName !== 'SELECT' && ev.target.tagName !== 'INPUT') {
       ev.preventDefault();
       S.recording ? stopRecording() : startRecording();
@@ -947,6 +993,7 @@ async function init() {
   if (S.takes.length) selectTake(S.takes[0].id);
   else { clearTimelineCanvas(); el.ruler.innerHTML = ''; }
   el.stopBtn.disabled = true;
+  applyMode();
   ghUI();
   if (location.search.includes('selftest')) runSelfTest();
 }
@@ -1102,6 +1149,399 @@ async function startUpload() {
   }
 }
 
+
+/* ---------- الأسماء ---------- */
+function stampName(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + '_' + p(d.getHours()) + '-' + p(d.getMinutes());
+}
+function safeName(n) {
+  return String(n || 'take').trim().replace(/[\\/:*?"<>|#%]+/g, '-').replace(/\s+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'take';
+}
+function startRename(id) {
+  const t = S.takes.find(x => x.id === id);
+  const b = document.querySelector('[data-ren="' + id + '"]');
+  if (!t || !b) return;
+  const inp = document.createElement('input');
+  inp.className = 'nminput'; inp.value = t.name; inp.dir = 'auto';
+  b.replaceWith(inp); inp.focus(); inp.select();
+  let done = false;
+  const commit = async () => {
+    if (done) return; done = true;
+    const v = inp.value.trim();
+    if (v && v !== t.name) { t.name = v; await persist(t); }
+    renderTakes();
+  };
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); commit(); }
+    if (e.key === 'Escape') { done = true; renderTakes(); }
+    e.stopPropagation();
+  });
+  inp.addEventListener('blur', commit, { once: true });
+}
+
+
+/* ---------- شاشة كاملة ---------- */
+function toggleFull(on) {
+  const want = on === undefined ? !el.stage.classList.contains('full') : !!on;
+  el.stage.classList.toggle('full', want);
+  document.body.style.overflow = want ? 'hidden' : '';
+}
+el.fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFull(); });
+
+/* ---------- إظهار المسارات حسب الوضع ---------- */
+function applyMode() {
+  if (el.trkVideo) el.trkVideo.classList.toggle('hide', S.mode === 'audio');
+  if (el.trkAudio) el.trkAudio.classList.toggle('hide', S.mode === 'video');
+  const vum = document.getElementById('vum');
+  if (vum) vum.classList.toggle('hide', S.mode === 'video');
+}
+
+/* ---------- إعادة ترميز الفيديو للقص ---------- */
+function reencodeVideo(take, a, b, onProgress) {
+  return new Promise(async (resolve) => {
+    let videoEl = null, url = null;
+    try {
+      videoEl = document.createElement('video');
+      videoEl.muted = true; videoEl.playsInline = true; videoEl.preload = 'auto';
+      url = URL.createObjectURL(take.videoBlob);
+      videoEl.src = url;
+      await new Promise((res, rej) => {
+        videoEl.onloadedmetadata = res;
+        videoEl.onerror = rej;
+        setTimeout(rej, 8000);
+      });
+      if (!videoEl.videoWidth) throw new Error('no video');
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth; canvas.height = videoEl.videoHeight;
+      const ctx = canvas.getContext('2d');
+      const stream = canvas.captureStream(30);
+      const mime = pickMime('video');
+      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+      const chunks = [];
+      rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        try { URL.revokeObjectURL(url); } catch (e) {}
+        resolve(new Blob(chunks, { type: mime || 'video/webm' }));
+      };
+      videoEl.currentTime = a;
+      await new Promise((res) => { videoEl.onseeked = res; setTimeout(res, 3000); });
+      await videoEl.play().catch(() => {});
+      rec.start(500);
+      const dur = Math.max(0.2, b - a);
+      const t0 = performance.now();
+      const loop = () => {
+        if (rec.state === 'inactive') return;
+        const elapsed = (performance.now() - t0) / 1000;
+        if (onProgress) onProgress(Math.min(1, elapsed / dur));
+        if (videoEl.currentTime >= b || videoEl.ended || elapsed > dur + 3) {
+          try { rec.stop(); } catch (e) {}
+          return;
+        }
+        try { ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height); } catch (e) {}
+        requestAnimationFrame(loop);
+      };
+      loop();
+    } catch (e) {
+      try { URL.revokeObjectURL(url); } catch (_) {}
+      resolve(null);
+    }
+  });
+}
+
+/* ---------- القص ---------- */
+function rightPct(tt) {
+  const span = Math.min(S.view.span, S.dur || 1);
+  const start = Math.min(S.view.start, Math.max(0, S.dur - span));
+  return Math.max(0, Math.min(100, ((tt - start) / span) * 100));
+}
+function layoutTrim() {
+  const t = getSelected();
+  if (!t || S.recording || !S.dur) { el.trimov.classList.add('off'); el.trimInfo.textContent = ''; return; }
+  if (!t.trim) t.trim = { a: 0, b: t.duration };
+  el.trimov.classList.remove('off');
+  const pa = rightPct(t.trim.a), pb = rightPct(t.trim.b);
+  el.dimA.style.right = '0'; el.dimA.style.width = pa + '%';
+  el.dimB.style.right = pb + '%'; el.dimB.style.left = '0'; el.dimB.style.width = 'auto';
+  el.tsel.style.right = pa + '%'; el.tsel.style.width = Math.max(0, pb - pa) + '%';
+  const cut = t.trim.a > 0.03 || t.trim.b < t.duration - 0.05;
+  el.trimInfo.classList.toggle('on', cut);
+  el.trimInfo.textContent = cut ? fmt(t.trim.a) + ' → ' + fmt(t.trim.b) + ' · ' + fmt(t.trim.b - t.trim.a) : 'المقطع كامل';
+}
+let dragH = null;
+function trimFromEvent(ev) {
+  const r = el.aud.getBoundingClientRect();
+  const frac = 1 - (ev.clientX - r.left) / r.width;
+  const span = Math.min(S.view.span, S.dur);
+  const start = Math.min(S.view.start, Math.max(0, S.dur - span));
+  return Math.max(0, Math.min(S.dur, start + frac * span));
+}
+['a', 'b'].forEach((k) => {
+  const h = document.querySelector('.trimov .hnd[data-h="' + k + '"]');
+  if (!h) return;
+  h.addEventListener('pointerdown', (ev) => {
+    const t = getSelected(); if (!t) return;
+    dragH = k; h.setPointerCapture(ev.pointerId); ev.stopPropagation(); ev.preventDefault();
+  });
+  h.addEventListener('pointermove', (ev) => {
+    const t = getSelected(); if (!t || dragH !== k) return;
+    const v = trimFromEvent(ev);
+    if (k === 'a') t.trim.a = Math.min(v, t.trim.b - 0.15);
+    else t.trim.b = Math.max(v, t.trim.a + 0.15);
+    layoutTrim();
+  });
+  h.addEventListener('pointerup', () => {
+    const t = getSelected(); dragH = null;
+    if (t) { persist(t); el.tcode.innerHTML = '<b>' + fmt(t.trim.a) + '</b> / ' + fmt(t.duration); }
+  });
+});
+
+/* ---------- قص الملفات ---------- */
+function readVint(u8, p) {
+  const first = u8[p]; if (first === undefined) return null;
+  let l = 1, mask = 0x80;
+  while (l <= 8 && !(first & mask)) { mask >>= 1; l++; }
+  if (l > 8) return null;
+  let v = first & (mask - 1);
+  for (let k = 1; k < l; k++) v = v * 256 + u8[p + k];
+  return { v, l };
+}
+function findClusters(u8) {
+  const out = [];
+  for (let i = 0; i < u8.length - 12; i++) {
+    if (u8[i] === 0x1F && u8[i + 1] === 0x43 && u8[i + 2] === 0xB6 && u8[i + 3] === 0x75) {
+      const sz = readVint(u8, i + 4);
+      if (!sz) continue;
+      const dataStart = i + 4 + sz.l;
+      let end = dataStart + sz.v;
+      const unknown = sz.v === Math.pow(2, 7 * sz.l) - 1;
+      if (unknown) end = u8.length;
+      if (end > u8.length) end = u8.length;
+      let time = 0;
+      if (u8[dataStart] === 0xE7) {
+        const ts = readVint(u8, dataStart + 1);
+        if (ts) {
+          const p2 = dataStart + 1 + ts.l;
+          time = 0;
+          for (let k = 0; k < ts.v; k++) time = time * 256 + u8[p2 + k];
+        }
+      }
+      out.push({ offset: i, end, time: time / 1000, unknown });
+      i = end - 1;
+    }
+  }
+  return out;
+}
+function sliceWebm(buf, a, b) {
+  const u8 = new Uint8Array(buf);
+  const cl = findClusters(u8);
+  if (!cl.length || cl[0].unknown) return null;
+  const headEnd = cl[0].offset;
+  const keep = [];
+  for (let i = 0; i < cl.length; i++) {
+    const next = cl[i + 1] ? cl[i + 1].time : Infinity;
+    if (next > a && cl[i].time < b) keep.push(cl[i]);
+  }
+  if (!keep.length) return null;
+  const parts = [u8.subarray(0, headEnd)];
+  keep.forEach((c) => parts.push(u8.subarray(c.offset, c.end)));
+  return new Blob(parts, { type: 'video/webm' });
+}
+function verifyVideo(blob) {
+  return new Promise((res) => {
+    const v = document.createElement('video');
+    const u = URL.createObjectURL(blob);
+    let done = false;
+    const fin = (ok) => { if (done) return; done = true; URL.revokeObjectURL(u); res(ok); };
+    v.onloadeddata = () => fin(v.videoWidth > 0);
+    v.onerror = () => fin(false);
+    setTimeout(() => fin(false), 5000);
+    v.src = u; v.load();
+  });
+}
+function encodeWav(buf) {
+  const ch = buf.numberOfChannels, len = buf.length, sr = buf.sampleRate;
+  const out = new DataView(new ArrayBuffer(44 + len * ch * 2));
+  const wr = (o, str) => { for (let i = 0; i < str.length; i++) out.setUint8(o + i, str.charCodeAt(i)); };
+  wr(0, 'RIFF'); out.setUint32(4, 36 + len * ch * 2, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, ch, true);
+  out.setUint32(24, sr, true); out.setUint32(28, sr * ch * 2, true); out.setUint16(32, ch * 2, true);
+  out.setUint16(34, 16, true); wr(36, 'data'); out.setUint32(40, len * ch * 2, true);
+  const chans = []; for (let c = 0; c < ch; c++) chans.push(buf.getChannelData(c));
+  let o = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < ch; c++) {
+      const v = Math.max(-1, Math.min(1, chans[c][i]));
+      out.setInt16(o, v < 0 ? v * 0x8000 : v * 0x7fff, true); o += 2;
+    }
+  }
+  return new Blob([out.buffer], { type: 'audio/wav' });
+}
+async function trimAudioWav(blob, a, b) {
+  try {
+    const ctx = S.audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    S.audioCtx = ctx;
+    const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const sr = audio.sampleRate;
+    const s = Math.max(0, Math.floor(a * sr)), e = Math.min(audio.length, Math.floor(b * sr));
+    if (e - s < sr * 0.1) return null;
+    const out = ctx.createBuffer(audio.numberOfChannels, e - s, sr);
+    for (let c = 0; c < audio.numberOfChannels; c++) out.copyToChannel(audio.getChannelData(c).subarray(s, e), c);
+    return encodeWav(out);
+  } catch (e) { return null; }
+}
+async function buildExport(take) {
+  const a = take.trim ? Math.max(0, take.trim.a) : 0;
+  const b = take.trim ? Math.min(take.trim.b, take.duration) : take.duration;
+  const cut = a > 0.03 || b < take.duration - 0.05;
+  let video = take.videoBlob, audio = take.audioBlob, videoExact = false, audioExact = false;
+  if (cut && video) {
+    const sliced = sliceWebm(await video.arrayBuffer(), a, b);
+    if (sliced && sliced.size > 1000 && await verifyVideo(sliced)) { video = sliced; videoExact = true; }
+    else {
+      const re = await reencodeVideo(take, a, b, (p) => setProgress(0.03 + p * 0.35, 'بيقص الفيديو ' + Math.round(p * 100) + '٪'));
+      if (re && re.size > 1000 && await verifyVideo(re)) { video = re; videoExact = true; }
+    }
+  }
+  if (cut && audio) {
+    const wav = await trimAudioWav(audio, a, b);
+    if (wav && wav.size < 160 * 1024 * 1024) { audio = wav; audioExact = true; }
+  }
+  return { video, audio, cut, a, b, videoExact, audioExact };
+}
+
+/* ---------- الحفظ ---------- */
+function saveBlob(blob, filename) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+}
+function openSaveMenu(id, anchor) {
+  const t = S.takes.find(x => x.id === id); if (!t) return;
+  const hasV = !!t.videoBlob, hasA = !!t.audioBlob;
+  el.menu.innerHTML =
+    (hasV && hasA ? '<button data-act="both">الفيديو و الصوت</button>' : '') +
+    (hasV ? '<button data-act="video">الفيديو لوحده</button>' : '') +
+    (hasA ? '<button data-act="audio">الصوت لوحده</button>' : '') +
+    '<button data-act="rename">غيّر الاسم</button>';
+  const r = anchor.getBoundingClientRect();
+  el.menu.style.top = (r.bottom + 6) + 'px';
+  el.menu.style.left = Math.max(8, Math.min(window.innerWidth - 190, r.left - 130)) + 'px';
+  el.menu.classList.add('show');
+  el.menu.dataset.id = id;
+}
+el.menu.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  const id = el.menu.dataset.id;
+  el.menu.classList.remove('show');
+  if (b.dataset.act === 'rename') return startRename(id);
+  downloadTake(id, b.dataset.act);
+});
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest('#menu') && !ev.target.closest('[data-menu]')) el.menu.classList.remove('show');
+});
+async function downloadTake(id, which) {
+  const t = S.takes.find(x => x.id === id);
+  if (!t) return;
+  const ex = await buildExport(t);
+  const base = safeName(t.name);
+  if (which === 'both' || which === 'video') {
+    if (ex.video) saveBlob(ex.video, base + '-video.' + (ex.video.type.includes('mp4') ? 'mp4' : 'webm'));
+    if (which === 'both' && ex.audio) setTimeout(() => saveBlob(ex.audio, base + '-audio.' + (ex.audio.type.includes('wav') ? 'wav' : 'webm')), 500);
+  }
+  if (which === 'audio') {
+    if (ex.audio) saveBlob(ex.audio, base + '-audio.' + (ex.audio.type.includes('wav') ? 'wav' : 'webm'));
+    else toast('التيك ده مفيش فيه صوت.');
+  }
+  if (ex.cut) toast(ex.videoExact || ex.audioExact ? 'اتحفظ بالمقطع اللي حددته.' : 'المقطع اتحفظ من غير قص دقيق، و هبعت معاه نقاط القص.', 5000);
+}
+
+/* ---------- الرفع ---------- */
+function ghErrMsg(e) {
+  const m = String((e && e.message) || e);
+  if (m.includes('401')) return 'التوكن غلط أو منتهي. اعمل توكن جديد و الصقه.';
+  if (m.includes('403')) return 'التوكن مش عنده صلاحية كتابة على الريبو. لازم scope: repo.';
+  if (m.includes('404')) return 'الريبو مش موجود أو الاسم غلط. اتأكد من owner/repo.';
+  if (m.includes('422')) return 'GitHub رفض الملف (ممكن نفس الاسم موجود، أو الملف كبير).';
+  if (m.includes('Failed to fetch') || m.includes('NetworkError')) return 'مفيش اتصال بـGitHub. اتأكد من النت و جرّب تاني.';
+  return m.slice(0, 160);
+}
+async function uploadParts(blob, dir, base, label, from, to) {
+  const parts = [];
+  const total = Math.ceil(blob.size / GH.PART) || 1;
+  for (let i = 0; i < total; i++) {
+    if (ghState.abort) throw new Error('اتلغى');
+    const slice = blob.slice(i * GH.PART, Math.min(blob.size, (i + 1) * GH.PART));
+    const name = total === 1 ? base : base + '.part' + String(i + 1).padStart(2, '0');
+    const buf = await slice.arrayBuffer();
+    const content = await b64Of(slice);
+    let res = null, err = null;
+    for (let tryN = 0; tryN < 2 && !res; tryN++) {
+      try {
+        res = await ghApi('/repos/' + GH.repo + '/contents/' + dir + '/' + name, {
+          method: 'PUT',
+          body: { message: 'upload ' + label + ' ' + name, content },
+        });
+      } catch (e) { err = e; await new Promise(r => setTimeout(r, 700)); }
+    }
+    if (!res) throw err || new Error('upload failed');
+    parts.push({ name, bytes: slice.size, sha256: await sha256Hex(buf), url: res.content ? res.content.html_url : '' });
+    setProgress(from + ((i + 1) / total) * (to - from), label + ' ' + (i + 1) + '/' + total);
+  }
+  return parts;
+}
+async function startUpload() {
+  if (ghState.busy) { ghState.abort = true; setProgress(0, 'بيوقف…'); return; }
+  const take = getSelected();
+  if (!take) return toast('اختار تيك الأول من القائمة.');
+  if (!ghReady()) { openGh(); return toast('اربط حساب GitHub الأول.'); }
+  if (!take.videoBlob && !take.audioBlob) return toast('التيك ده فاضي.');
+  if (S.recording) return toast('استنى التسجيل يخلص.');
+
+  ghState.busy = true; ghState.abort = false;
+  el.upload.disabled = false;
+  el.upload.classList.add('busy');
+  el.upload.textContent = 'إلغاء الرفع';
+  const base = safeName(take.name);
+  const dir = 'takes/' + base;
+  try {
+    setProgress(0.01, 'بيسأل على الريبو…');
+    const info = await ghApi('/repos/' + GH.repo);
+    if (info.private === false) toast('خد بالك: الريبو ده عام، أي حد يشوف الفيديوهات. الأفضل ريبو خاص.', 7000);
+    setProgress(0.03, 'بيجهز الملفات…');
+    const ex = await buildExport(take);
+    let video = [], audio = [];
+    if (ex.video) video = await uploadParts(ex.video, dir, 'video.webm', 'الفيديو', 0.05, 0.65);
+    if (ex.audio) audio = await uploadParts(ex.audio, dir, 'audio.wav', 'الصوت', 0.66, 0.94);
+    const manifest = {
+      name: take.name, mode: take.mode, duration: +take.duration.toFixed(2),
+      createdAt: new Date(take.createdAt).toISOString(), size: take.size,
+      trim: ex.cut ? { from: +ex.a.toFixed(2), to: +ex.b.toFixed(2), exactVideo: ex.videoExact, exactAudio: ex.audioExact } : null,
+      files: { video, audio },
+      note: 'لو الملف متقسم أجزاء، اجمعهم بالترتيب بنفس الاسم قبل الاستخدام.',
+    };
+    setProgress(0.96, 'بيكتب البيانات…');
+    const m = await ghApi('/repos/' + GH.repo + '/contents/' + dir + '/manifest.json', {
+      method: 'PUT',
+      body: { message: 'manifest ' + base, content: btoa(unescape(encodeURIComponent(JSON.stringify(manifest, null, 2)))) },
+    });
+    take.uploaded = { dir, manifest: m.content ? m.content.html_url : '', at: Date.now() };
+    await persist(take);
+    renderTakes();
+    setProgress(1, 'مرفوع');
+    toast('اترفع على الريبو في: ' + dir, 8000);
+  } catch (e) {
+    setProgress(0, 'فشل الرفع');
+    toast(e.message === 'اتلغى' ? 'الرفع اتلغى.' : 'الرفع فشل: ' + ghErrMsg(e), 9000);
+  } finally {
+    ghState.busy = false;
+    el.upload.classList.remove('busy');
+    el.upload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#05291a" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg> ارفع على السيرفر';
+    setTimeout(() => { if (ghReady() && !ghState.busy) setProgress(0, GH.repo); }, 4000);
+  }
+}
 /* ---------- اختبار داخلي ---------- */
 async function runSelfTest() {
   const log = [];
@@ -1138,11 +1578,10 @@ async function runSelfTest() {
   document.body.appendChild(pre);
   document.title = 'SELFTEST_DONE';
 }
-window.__studio = { S, startRecording, stopRecording, openDevices };
+window.__studio = { S, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters };
 
 document.addEventListener('DOMContentLoaded', init);
 })();
-
 </script>
 </body>
 </html>
