@@ -93,6 +93,10 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
         <span>حذف</span>
       </button>
+      <button class="mini primary" id="expOpen" title="تصدير الفيديو">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
+        <span>تصدير</span>
+      </button>
       <span class="chip" id="resChip">1280×720</span>
     </div>
   </section>
@@ -112,6 +116,8 @@
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 4v7a6 6 0 0 0 12 0V4"/><path d="M9 20h6"/></svg>
       <span>سناب</span>
     </button>
+    <button class="mini" id="duckBtn" title="خفض الموسيقى وقت الكلام">دَكنج</button>
+    <button class="mini" id="voBtn" title="تسجيل تعليق صوتي">🎙 تعليق</button>
     <div class="zoom">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input id="zoom" type="range" min="20" max="320" value="60" aria-label="زووم التايم لاين">
@@ -141,6 +147,22 @@
     <div class="body">
       <button class="mini primary" id="projNew" style="justify-content:center">مشروع جديد</button>
       <div id="projList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="expModal">
+  <div class="sheet">
+    <header><b>تصدير الفيديو</b><button class="mini" id="expClose">قفل</button></header>
+    <div class="body">
+      <label class="insfield"><span>الدقة</span>
+        <select id="expRes"><option value="720">720p</option><option value="1080">1080p</option></select>
+      </label>
+      <div class="insrow"><span>النسبة</span><b id="expRatio">16:9</b></div>
+      <div class="expbar"><i id="expBar"></i></div>
+      <div class="expnote" id="expTxt">جاهز</div>
+      <button class="mini primary" id="expBtn" style="justify-content:center">ابدأ التصدير</button>
+      <div class="expnote" style="color:#6f7787">التصدير بيشتغل في الوقت الحقيقي (زي التسجيل). سيب التاب مفتوح لحد ما يخلص.</div>
     </div>
   </div>
 </div>
