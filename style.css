@@ -482,3 +482,13 @@ padding:9px 14px;border-radius:8px;cursor:pointer;min-height:38px;display:flex;a
 .dtab.on{background:rgba(61,220,151,.14);border-color:var(--mint);color:var(--mint);font-weight:600}
 .dtab#drawerBtn{margin-inline-end:auto}
 .drawer.collapsed .dtab#drawerBtn .chev{transform:rotate(-90deg)}
+/* الدرج المفتوح: المعاينة تفضل بحجمها و المحتوى بيتحرك */
+.col.maincol{overflow-y:auto;min-height:0}
+.previewrow{flex:0 0 auto}
+.drawer:not(.collapsed){flex:0 0 auto}
+.drawer:not(.collapsed) .drawerbody{max-height:none}
+/* الدرج مفتوح: صغّر المعاينة عشان الخط الزمني يبان من غير سكرول */
+body:has(.drawer:not(.collapsed)) .previewrow{max-height:34vh}
+/* الدرج مفتوح: البطاقات تختفي عشان الخط الزمني ياخد المساحة */
+body:has(.drawer:not(.collapsed)) .cards{display:none}
+body:has(.drawer:not(.collapsed)) .previewrow{min-height:180px}
