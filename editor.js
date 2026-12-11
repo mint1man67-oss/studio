@@ -49,7 +49,9 @@
     toast: $('#toast'),
     voBtn: $('#voBtn'), duckBtn: $('#duckBtn'), expOpen: $('#expOpen'),
     expModal: $('#expModal'), expRes: $('#expRes'), expBar: $('#expBar'), expTxt: $('#expTxt'),
-    expBtn: $('#expBtn'), expClose: $('#expClose'), expRatio: $('#expRatio')
+    expBtn: $('#expBtn'), expClose: $('#expClose'), expRatio: $('#expRatio'),
+    timeline: $('.timeline'), vsplit: $('#vsplit'), hsplitL: $('#hsplitL'), hsplitR: $('#hsplitR'),
+    layReset: $('#layReset')
   };
 
   // ============================================================ storage (IndexedDB)
@@ -1370,6 +1372,7 @@
     D.splitBtn.addEventListener('click', splitAtPlayhead);
     D.delBtn.addEventListener('click', deleteSelected);
     D.addText.addEventListener('click', addTextClip);
+    bindLayout();
     D.voBtn.addEventListener('click', toggleVoiceover);
     D.duckBtn.addEventListener('click', () => {
       S.duck = !S.duck;
@@ -1461,6 +1464,100 @@
 
     window.addEventListener('resize', () => { fitPreview(); });
     window.addEventListener('beforeunload', () => { if (S.proj) { S.proj.playhead = round3(S.playhead); saveNow(); } });
+  }
+
+  // ============================================================ resizable layout
+  const LAY_KEY = 'ed-layout';
+  const LAY_DEF = { lib: 280, ins: 236, tl: 330 };
+  function layGet() {
+    try { return Object.assign({}, LAY_DEF, JSON.parse(localStorage.getItem(LAY_KEY) || '{}')); }
+    catch (e) { return Object.assign({}, LAY_DEF); }
+  }
+  function laySet(obj) {
+    try { localStorage.setItem(LAY_KEY, JSON.stringify(obj)); } catch (e) {}
+  }
+  function layApply() {
+    const L = layGet();
+    const maxLib = Math.max(200, Math.round(window.innerWidth * 0.45));
+    const maxIns = Math.max(180, Math.round(window.innerWidth * 0.4));
+    const maxTl = Math.max(180, window.innerHeight - 320);
+    const lib = clamp(L.lib, 180, maxLib);
+    const ins = clamp(L.ins, 170, maxIns);
+    const tl = clamp(L.tl, 170, maxTl);
+    D.lib.style.flex = '0 0 ' + lib + 'px';
+    D.lib.style.width = lib + 'px';
+    if (window.innerWidth > 900) {
+      D.inspector.style.flex = '0 0 ' + ins + 'px';
+      D.inspector.style.width = ins + 'px';
+    } else {
+      D.inspector.style.flex = '';
+      D.inspector.style.width = '';
+    }
+    D.timeline.style.flex = '0 0 ' + tl + 'px';
+    fitPreview();
+    return { lib: lib, ins: ins, tl: tl };
+  }
+  function bindSplit(el, axis, apply) {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      const start = axis === 'row' ? e.clientY : e.clientX;
+      const base = layGet();
+      el.classList.add('on');
+      document.body.classList.add('resizing');
+      document.body.classList.add(axis === 'row' ? 'vrow' : 'vcol');
+      el.setPointerCapture && el.setPointerCapture(e.pointerId);
+      const move = (ev) => {
+        const d = (axis === 'row' ? ev.clientY : ev.clientX) - start;
+        apply(base, d);
+      };
+      const up = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        el.classList.remove('on');
+        document.body.classList.remove('resizing', 'vrow', 'vcol');
+        const L = {
+          lib: Math.round(D.lib.getBoundingClientRect().width),
+          ins: Math.round(D.inspector.getBoundingClientRect().width),
+          tl: Math.round(D.timeline.getBoundingClientRect().height)
+        };
+        laySet(L);
+        layApply();
+        drawWaves();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+    el.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  }
+  function bindLayout() {
+    bindSplit(D.vsplit, 'row', (base, d) => {
+      const tl = clamp(base.tl - d, 170, Math.max(180, window.innerHeight - 320));
+      D.timeline.style.flex = '0 0 ' + tl + 'px';
+      fitPreview();
+    });
+    bindSplit(D.hsplitL, 'col', (base, d) => {
+      const lib = clamp(base.lib + d, 180, Math.max(200, Math.round(window.innerWidth * 0.45)));
+      D.lib.style.flex = '0 0 ' + lib + 'px';
+      D.lib.style.width = lib + 'px';
+      fitPreview();
+    });
+    bindSplit(D.hsplitR, 'col', (base, d) => {
+      if (window.innerWidth <= 900) return;
+      const ins = clamp(base.ins - d, 170, Math.max(180, Math.round(window.innerWidth * 0.4)));
+      D.inspector.style.flex = '0 0 ' + ins + 'px';
+      D.inspector.style.width = ins + 'px';
+      fitPreview();
+    });
+    D.layReset.addEventListener('click', () => {
+      laySet(LAY_DEF);
+      layApply();
+      drawWaves();
+      toast('الأحجام رجعت للافتراضي');
+    });
+    window.addEventListener('resize', () => { layApply(); });
   }
 
   // ============================================================ studio takes (read-only bridge)
@@ -1794,6 +1891,7 @@
         S.playhead = clamp(S.proj.playhead || 0, 0, dur());
         bind();
         applyRatio(S.proj.ratio || '16:9', true);
+        layApply();
         renderFolders(); renderAssets();
         refreshStudio().then(() => { renderFolders(); renderAssets(); });
         renderAll();
