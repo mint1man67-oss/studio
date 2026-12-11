@@ -344,7 +344,7 @@ const PIP_FRAME_URI = 'frame.svg';
 const SWAP_HALVES = { left: (window.SWAP_HALVES_ART || {}).left || '', right: (window.SWAP_HALVES_ART || {}).right || '', ms: 520 };
 function swapHalvesReady() { return !!(SWAP_HALVES.left && SWAP_HALVES.right); }
 /* فتحة الكاميرا في البرواز (نِسَب من الصورة 1024) — مستطيل بنسبة الرسمة 729×672 */
-const PIP_RECT = { x: 148 / 1024, y: 150 / 1024, w: 729 / 1024, h: 672 / 1024 };
+const PIP_RECT = { x: 0.12, y: 0.10, w: 0.76, h: 0.76 };
 (function loadPipFrame() {
 try {
 const im = new Image();
@@ -499,7 +499,7 @@ const ar = 16 / 9;
 if (inw / inh > ar) { const nw = inh * ar; inx += (inw - nw) / 2; inw = nw; }
 else { const nh = inw / ar; iny += (inh - nh) / 2; inh = nh; }
 ctx.save();
-roundRect(ctx, inx, iny, inw, inh, Math.max(4, inw * 0.035));
+roundRect(ctx, inx, iny, inw, inh, Math.max(4, inw * 0.036));
 ctx.clip();
 drawCover(ctx, camV, inx, iny, inw, inh, true);
 ctx.restore();
