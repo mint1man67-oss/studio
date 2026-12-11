@@ -206,6 +206,9 @@ dialog input:focus{outline:none;border-color:var(--green)}
 
 .silence{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(120,20,22,.92);border:1px solid #ff5a5c;color:#ffe3e3;font-size:11.5px;padding:7px 14px;border-radius:999px;display:none;z-index:6;white-space:nowrap}
 .silence.show{display:block}
+
+.cbtn.playing{border-color:var(--green);background:#12261d}
+.cbtn.playing .sq{background:var(--green)}
 </style>
 </head>
 <body>
@@ -767,6 +770,13 @@ function currentPlayTime() {
   return S.playFrom + (performance.now() - S.playStart) / 1000;
 }
 
+function setPlayIcon(playing) {
+  el.playBtn.innerHTML = playing
+    ? '<span class="sq"></span>'
+    : '<span class="tri"></span>';
+  el.playBtn.classList.toggle('playing', playing);
+  el.playBtn.title = playing ? 'وقّف التشغيل' : 'شغّل التيك';
+}
 function togglePlay() {
   if (S.recording) return;
   if (S.playing) return stopPlayback();
@@ -775,16 +785,16 @@ function togglePlay() {
   const lo = take.trim ? take.trim.a : 0, hi = take.trim ? take.trim.b : take.duration;
   let from = S.view.playhead && S.view.playhead > lo + 0.02 && S.view.playhead < hi - 0.05 ? S.view.playhead : lo;
   S.playing = true; S.playFrom = from; S.playStart = performance.now();
-  el.playBtn.classList.add('on');
+  setPlayIcon(true);
   if (take.videoBlob) {
     el.video.srcObject = null;
     el.video.src = URL.createObjectURL(take.videoBlob);
-    el.video.muted = false;
+    el.video.muted = false;          // الفيديو بقى جواه صوت المايك
     el.video.loop = false;
     el.video.currentTime = from;
     el.video.play().catch(() => {});
-  }
-  if (take.audioBlob) {
+    S.videoPlaying = true;
+  } else if (take.audioBlob) {
     const a = new Audio(URL.createObjectURL(take.audioBlob));
     a.currentTime = from;
     S.audioEl = a;
@@ -807,9 +817,9 @@ function stopPlayback() {
   S.playing = false;
   if (S.playRAF) cancelAnimationFrame(S.playRAF), S.playRAF = 0;
   if (S.audioEl) { S.audioEl.pause(); S.audioEl = null; }
-  el.playBtn.classList.remove('on');
+  setPlayIcon(false);
   if (S.videoPlaying) {
-    el.video.pause();
+    try { el.video.pause(); } catch (e) {}
     el.video.removeAttribute('src');
     el.video.srcObject = S.camStream;
     S.videoPlaying = false;
@@ -989,8 +999,11 @@ function bind() {
   el.ghOpen.addEventListener('click', openGh);
   el.ghClose.addEventListener('click', () => el.ghDlg.close());
   el.ghTest.addEventListener('click', testGh);
+  window.addEventListener('pagehide', stopPlayback);
+  window.addEventListener('beforeunload', stopPlayback);
   document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') toggleFull(false);
+    if (ev.key === 'Escape') { toggleFull(false); }
+    if (ev.key === 'Escape' && S.playing) stopPlayback();
     if (ev.code === 'Space' && ev.target.tagName !== 'SELECT' && ev.target.tagName !== 'INPUT') {
       ev.preventDefault();
       S.recording ? stopRecording() : startRecording();
