@@ -82,6 +82,14 @@
         <svg id="playIcon" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l12 7-12 7z"/></svg>
       </button>
       <span class="time"><b id="tCur">0:00.0</b> / <span id="tDur">0:00.0</span></span>
+      <div class="pzoom">
+        <button class="mini" id="pzOut" title="تصغير المعاينة">−</button>
+        <input id="pzRange" type="range" min="50" max="200" step="10" value="100" aria-label="تكبير المعاينة">
+        <button class="mini" id="pzIn" title="تكبير المعاينة">+</button>
+        <button class="mini" id="pzFit" title="ملاءمة">ملاءمة</button>
+        <span class="pzval" id="pzVal">ملاءمة</span>
+        <button class="mini" id="pzFs" title="شاشة كاملة">⛶</button>
+      </div>
       <div class="spacer"></div>
       <button class="mini" id="addTextBtn" title="إضافة نص">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M12 6v13"/></svg>
@@ -95,6 +103,10 @@
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>
         <span>حذف</span>
       </button>
+      <button class="mini" id="insBtn" title="خصائص المقطع">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h10M4 17h7"/></svg>
+        <span>خصائص</span>
+      </button>
       <button class="mini primary" id="expOpen" title="تصدير الفيديو">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 20h16"/></svg>
         <span>تصدير</span>
@@ -103,10 +115,12 @@
     </div>
   </section>
 
-  <div class="hsplit" id="hsplitR" title="اسحب لتغيير عرض الخصائص" aria-label="تغيير عرض الخصائص"></div>
-
-  <aside class="inspector" id="inspector">
-    <div class="inshead"><b>خصائص المقطع</b></div>
+  <aside class="inspector" id="inspector" role="dialog" aria-label="خصائص المقطع">
+    <div class="inshead" id="insHead">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+      <b>خصائص المقطع</b>
+      <button class="mini" id="insClose" title="قفل (Esc)" style="margin-inline-start:auto">✕</button>
+    </div>
     <div class="insbody" id="insBody">
       <div class="insempty" id="insEmpty">اختار مقطع من التايم لاين عشان تشوف خصائصه.</div>
     </div>
