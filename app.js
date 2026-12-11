@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -44,7 +44,8 @@ return `${m}:${String(x).padStart(2, '0')}`;
 const mb = (n) => (n / 1048576).toFixed(n > 10485760 ? 0 : 1);
 let toastTimer = 0;
 function toast(msg, ms = 3600) {
-el.toast.textContent = msg;
+if (el.toastMsg) el.toastMsg.textContent = msg; else el.toast.textContent = msg;
+if (el.toastUndo && !UNDO_PENDING) el.toastUndo.hidden = true;
 el.toast.classList.add('show');
 clearTimeout(toastTimer);
 toastTimer = setTimeout(() => el.toast.classList.remove('show'), ms);
@@ -1187,14 +1188,43 @@ if (t.videoBlob) save(t.videoBlob, t.videoBlob.type.includes('mp4') ? 'mp4' : 'w
 if (t.audioBlob) setTimeout(() => save(t.audioBlob, t.audioBlob.type.includes('mp4') ? 'm4a' : 'webm'), 400);
 if (!t.videoBlob && !t.audioBlob) toast('التيك ده فاضي.');
 }
+let UNDO_PENDING = null, UNDO_TIMER = 0, DEL_TARGET = null;
+function askDelete(id) {
+const t = S.takes.find(x => x.id === id);
+if (!t) return;
+DEL_TARGET = id;
+if (el.delName) el.delName.textContent = '«' + t.name + '» · ' + fmt(t.duration || 0);
+if (el.delDlg && el.delDlg.showModal) { try { el.delDlg.showModal(); return; } catch (e) {} }
+if (confirm('امسح التسجيل «' + t.name + '»؟')) deleteTake(id);
+}
+function showUndo(take, index) {
+UNDO_PENDING = { take, index };
+if (!el.toastUndo) return;
+el.toastUndo.hidden = false;
+clearTimeout(UNDO_TIMER);
+UNDO_TIMER = setTimeout(() => { UNDO_PENDING = null; el.toastUndo.hidden = true; }, 12000);
+}
+async function undoDelete() {
+if (!UNDO_PENDING) return;
+const { take, index } = UNDO_PENDING;
+UNDO_PENDING = null;
+if (el.toastUndo) el.toastUndo.hidden = true;
+S.takes.splice(Math.min(index, S.takes.length), 0, take);
+await persist(take);
+renderTakes();
+updateUsage();
+toast('رجّعت التسجيل.', 4000);
+}
 async function deleteTake(id) {
 const i = S.takes.findIndex(t => t.id === id);
 if (i < 0) return;
+const removed = S.takes[i];
 S.takes.splice(i, 1);
 if (S.selectedId === id) { S.selectedId = null; S.peaks = null; S.dur = 0; clearTimelineCanvas(); el.ruler.innerHTML = ''; }
 renderTakes();
 try { await idbDelete(id); } catch (e) {}
-toast('التيك اتمسح.');
+showUndo(removed, i);
+toast('اتمسح «' + removed.name + '».', 12000);
 }
 /* ---------- التخزين على الجهاز ---------- */
 let db = null;
@@ -1261,6 +1291,9 @@ await openDevices();
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
 if (el.pauseBtn) el.pauseBtn.addEventListener('click', togglePause);
 if (el.shotBtn) el.shotBtn.addEventListener('click', takeShot);
+if (el.toastUndo) el.toastUndo.addEventListener('click', undoDelete);
+if (el.delYes) el.delYes.addEventListener('click', () => { const id = DEL_TARGET; DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} if (id) deleteTake(id); });
+if (el.delNo) el.delNo.addEventListener('click', () => { DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} });
 if (el.gridBtn) el.gridBtn.addEventListener('click', () => {
 const on = !el.gridOv.classList.contains('show');
 el.gridOv.classList.toggle('show', on);
@@ -1418,7 +1451,7 @@ if (mn) { ev.stopPropagation(); return openSaveMenu(mn.dataset.menu, mn); }
 const fd = ev.target.closest('[data-folder]');
 if (fd) { ev.stopPropagation(); return openTakeFolderPick(fd.dataset.folder); }
 const del = ev.target.closest('[data-del]');
-if (del) { ev.stopPropagation(); return deleteTake(del.dataset.del); }
+if (del) { ev.stopPropagation(); return askDelete(del.dataset.del); }
 const row = ev.target.closest('.take');
 if (row) selectTake(row.dataset.id);
 });
