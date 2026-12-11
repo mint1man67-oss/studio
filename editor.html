@@ -130,6 +130,20 @@
 <div class="vsplit" id="vsplit" title="اسحب لتغيير ارتفاع التايم لاين" aria-label="تغيير ارتفاع التايم لاين"></div>
 
 <section class="timeline">
+  <div class="tltools">
+    <button class="ttool on" id="toolSelect" title="أداة الاختيار (V)">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 3l7 18 2.5-7L21 11z"/></svg>
+    </button>
+    <button class="ttool" id="toolRazor" title="المقص (C) — اضغط على المقطع يقسمه">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5L20 18M8 16.5L20 6"/></svg>
+    </button>
+    <span class="tsep"></span>
+    <button class="mini" id="setIn" title="علامة بداية (I)">بداية</button>
+    <button class="mini" id="setOut" title="علامة نهاية (O)">نهاية</button>
+    <button class="mini" id="clearInOut" title="مسح العلامات">مسح</button>
+    <span class="tsep"></span>
+    <span class="tctime" id="tcNow">00:00:00</span>
+  </div>
   <div class="tlbar">
     <b>التايم لاين</b>
     <button class="mini on" id="snapBtn" title="التصاق الحواف">
@@ -141,6 +155,8 @@
     <div class="zoom">
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input id="zoom" type="range" min="20" max="320" value="60" aria-label="زووم التايم لاين">
+      <span class="zval" id="zVal">60</span>
+      <button class="mini" id="zFit" title="ملاءمة العرض">ملاءمة</button>
     </div>
     <div class="spacer"></div>
     <button class="mini" id="layReset" title="إعادة ضبط أحجام اللوحات">ضبط الأحجام</button>
