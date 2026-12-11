@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -132,6 +132,7 @@ setupAnalyser(S.micStream);
 await listDevices();
 const ok = (needCam ? !!S.camStream : true) && (needMic ? !!S.micStream : true);
 setStatus(ok ? 'الكاميرا و المايك جاهزين' : 'ناقص جهاز', ok ? 'ok' : 'bad');
+if (ok && el.toast) el.toast.classList.remove('show');
 } catch (e) {
 setStatus('مش قادر أوصل للكاميرا/المايك', 'bad');
 toast(explain(e));
@@ -689,7 +690,7 @@ return '';
 }
 async function startRecording() {
 if (S.recording) return;
-if (DISK.supported && !DISK.root) { try { await pickDiskRoot(); } catch (e) {} }
+/* الفولدر بيتحدد من الإعدادات مرة واحدة، مش كل مرة نسجل */
 if (!S.camStream && !S.micStream) await openDevices();
 const needCam = S.mode !== 'audio' && S.mode !== 'screen';
 const needMic = S.mode !== 'video';
@@ -751,19 +752,139 @@ el.playhead.style.display = 'none';
 clearTimelineCanvas();
 S.recorders.forEach(r => r.rec.start(1000));
 S.timerId = setInterval(tickTimer, 200);
+S.paused = false; S.pausedTotal = 0; S.pauseAt = 0;
+if (el.pauseBtn) { el.pauseBtn.disabled = false; el.pauseBtn.classList.remove('on'); el.pauseBtn.title = 'إيقاف مؤقت'; }
+el.stage.classList.remove('paused');
+lockWake();
+recovStart();
 tickTimer();
 }
+/* ---------- إيقاف مؤقت / استكمال ---------- */
+function togglePause() {
+if (!S.recording) return;
+if (!S.paused) {
+S.paused = true;
+S.pauseAt = performance.now();
+S.recorders.forEach(r => { try { if (r.rec.state === 'recording') r.rec.pause(); } catch (e) {} });
+if (el.pauseBtn) { el.pauseBtn.classList.add('on'); el.pauseBtn.title = 'كمّل التسجيل'; }
+el.stage.classList.add('paused');
+document.title = '\u23F8 موقوف \u00B7 ' + BASE_TITLE;
+toast('التسجيل واقف مؤقتًا. دوس على الزرار التاني عشان تكمّل.', 4000);
+} else {
+S.paused = false;
+const d = performance.now() - S.pauseAt;
+S.startedAt += d; S.pausedTotal += d;
+S.recorders.forEach(r => { try { if (r.rec.state === 'paused') r.rec.resume(); } catch (e) {} });
+if (el.pauseBtn) { el.pauseBtn.classList.remove('on'); el.pauseBtn.title = 'إيقاف مؤقت'; }
+el.stage.classList.remove('paused');
+toast('كمّل التسجيل.', 2500);
+}
+}
+/* ---------- منع انطفاء الشاشة ---------- */
+let wakeLock = null;
+async function lockWake() {
+try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (e) {}
+}
+function unlockWake() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
+/* ---------- استرجاع تسجيل ما اتحفظش ---------- */
+let recovTimer = null, PENDING_RECOVERY = null;
+const BASE_TITLE = document.title || 'استوديو نعنع';
+function recovSave() {
+if (!db || !S.recording) return;
+try {
+const vm = S.recorders.find(r => r.kind === 'video');
+const am = S.recorders.find(r => r.kind === 'audio');
+const data = { mode: S.mode, ts: Date.now(), startedAt: S.startedAt, elapsed: ((S.paused ? S.pauseAt : performance.now()) - S.startedAt) / 1000, video: S.chunks.video.slice(0), audio: S.chunks.audio.slice(0), vmime: vm ? vm.mime : '', amime: am ? am.mime : '' };
+const tx = db.transaction('meta', 'readwrite');
+tx.objectStore('meta').put(data, 'recovery');
+} catch (e) {}
+}
+function recovStart() { recovClear(); recovTimer = setInterval(recovSave, 4000); setTimeout(recovSave, 1200); }
+function recovClear() {
+if (!db) return;
+try { const tx = db.transaction('meta', 'readwrite'); tx.objectStore('meta').delete('recovery'); } catch (e) {}
+}
+function idbGetMeta(key) {
+return new Promise(res => {
+if (!db) return res(null);
+try {
+const tx = db.transaction('meta', 'readonly');
+const rq = tx.objectStore('meta').get(key);
+rq.onsuccess = () => res(rq.result || null);
+rq.onerror = () => res(null);
+} catch (e) { res(null); }
+});
+}
+async function checkRecovery() {
+const rec = await idbGetMeta('recovery');
+if (!rec || (!(rec.video && rec.video.length) && !(rec.audio && rec.audio.length))) return;
+if (S.recording) return;
+PENDING_RECOVERY = rec;
+const size = (rec.video || []).reduce((a, b) => a + b.size, 0) + (rec.audio || []).reduce((a, b) => a + b.size, 0);
+const when = new Date(rec.ts || Date.now()).toLocaleString('ar-EG');
+if (el.recovInfo) el.recovInfo.textContent = 'تسجيل ' + fmt(rec.elapsed || 0) + ' · ' + (size >= 1048576 ? (size / 1048576).toFixed(1) + ' ميجا' : Math.max(1, Math.round(size / 1024)) + ' كيلو') + ' · ' + when;
+try { el.recovDlg.showModal(); } catch (e) { toast('في تسجيل قديم ما اتحفظش. اضغط على "رجّعه" في النافذة.', 9000); }
+}
+async function restoreRecovery(rec) {
+const vBlob = rec.video && rec.video.length ? new Blob(rec.video, { type: rec.vmime || 'video/webm' }) : null;
+const aBlob = rec.audio && rec.audio.length ? new Blob(rec.audio, { type: rec.amime || 'audio/webm' }) : null;
+if (!vBlob && !aBlob) return toast('التسجيل القديم فاضي.');
+const take = { id: 't' + Date.now().toString(36), name: stampName(new Date(rec.ts || Date.now())), mode: rec.mode || 'both', duration: rec.elapsed || 0, createdAt: rec.ts || Date.now(), size: (vBlob ? vBlob.size : 0) + (aBlob ? aBlob.size : 0), videoBlob: vBlob, audioBlob: aBlob, recovered: true };
+try { take.peaks = aBlob ? await peaksFromBlob(aBlob) : []; } catch (e) { take.peaks = []; }
+S.takes.unshift(take);
+await persist(take);
+renderTakes();
+selectTake(take.id);
+recovClear();
+updateUsage();
+toast('رجّعت التسجيل اللي ما اتحفظش.', 7000);
+}
+/* ---------- المساحة المستخدمة ---------- */
+async function updateUsage() {
+if (!navigator.storage || !navigator.storage.estimate || !el.usageTxt) return;
+try {
+const e = await navigator.storage.estimate();
+const u = e.usage || 0, q = e.quota || 0;
+const mb = x => (x / 1048576).toFixed(1);
+el.usageTxt.textContent = 'المساحة: ' + mb(u) + ' ميجا' + (q ? ' من ' + Math.round(q / 1048576) + ' ميجا' : '');
+if (q && u / q > 0.85) toast('المساحة على الجهاز قربت تخلص (' + Math.round(u / q * 100) + '%). امسح تسجيلات قديمة.', 9000);
+} catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.recording && !S.paused) lockWake(); });
+window.addEventListener('beforeunload', (ev) => { if (S.recording) { ev.preventDefault(); ev.returnValue = 'فيه تسجيل شغال. لو قفلت أو عملت ريفريش هتخسره.'; return ev.returnValue; } });
+function renderVideoRow(t) {
+const row = document.getElementById('thumbs');
+if (!row) return;
+const blocks = [...row.querySelectorAll('.tb')];
+if (!blocks.length) return;
+const span = (S.view && S.view.span) ? S.view.span : 10;
+const dur = t ? (t.duration || 0) : 0;
+const filled = dur ? Math.max(1, Math.min(blocks.length, Math.round(dur / span * blocks.length))) : 0;
+blocks.forEach((b, i) => { b.classList.toggle('on', i < filled); });
+row.title = t ? (t.videoBlob ? 'فيديو ' + fmt(dur) : 'التيك ده صوت بس، مفيش صف فيديو') : '';
+const ph = document.getElementById('vph');
+if (ph) { if (!t || !t.videoBlob) { ph.style.display = 'none'; } }
+}
 function tickTimer() {
+if (S.paused) return;
 const t = (performance.now() - S.startedAt) / 1000;
 el.recTime.textContent = fmt(t);
 el.tcode.innerHTML = '<b>' + fmt(t) + '</b> / ' + fmt(t);
+document.title = '\u25CF REC ' + fmt(t) + ' \u00B7 ' + BASE_TITLE;
 }
 function stopRecording() {
 if (!S.recording) return;
 S.recording = false;
 syncBackBtn();
 clearInterval(S.timerId);
-const elapsed = (performance.now() - S.startedAt) / 1000;
+const elapsed = ((S.paused ? S.pauseAt : performance.now()) - S.startedAt) / 1000;
+if (recovTimer) { clearInterval(recovTimer); recovTimer = null; }
+recovClear();
+document.title = BASE_TITLE;
+unlockWake();
+S.paused = false;
+el.stage.classList.remove('paused');
+if (el.pauseBtn) { el.pauseBtn.disabled = true; el.pauseBtn.classList.remove('on'); }
 el.stage.classList.remove('live');
 el.recBtn.classList.remove('stop');
 el.stopBtn.disabled = true;
@@ -793,6 +914,7 @@ await persist(take);
 renderTakes();
 selectTake(take.id);
 saveTakeToDisk(take).catch(() => {});
+updateUsage();
 const pk = take.peaks && take.peaks.peaks ? Math.max.apply(null, take.peaks.peaks.slice(0, 4000)) : 0;
 if (take.audioBlob && pk < 0.01) { take.silent = true; toast('التيك اتسجل بس الصوت ساكت. اتأكد من المايك قبل اللي بعده.', 8000); }
 else toast('خلصت. سمّي التيك أو سيب الاسم اللي جاله.');
@@ -866,9 +988,11 @@ const t = S.playing ? currentPlayTime() : S.view.playhead || 0;
 const span = Math.min(S.view.span, total);
 const start = Math.min(S.view.start, Math.max(0, total - span));
 const frac = (t - start) / span;
-if (frac < 0 || frac > 1) { el.playhead.style.display = 'none'; return; }
+const vph = document.getElementById('vph');
+if (frac < 0 || frac > 1) { el.playhead.style.display = 'none'; if (vph) vph.style.display = 'none'; return; }
 el.playhead.style.display = 'block';
 el.playhead.style.right = (frac * 100) + '%';
+if (vph) { vph.style.display = 'block'; vph.style.right = (frac * 100) + '%'; }
 }
 /* ---------- التشغيل ---------- */
 function currentPlayTime() {
@@ -961,6 +1085,7 @@ el.stage.classList.toggle('audio-mode', S.mode === 'audio');
 if (el.idle) el.idle.style.display = S.mode === 'audio' ? 'none' : (S.camStream ? 'none' : '');
 el.tcode.innerHTML = '<b>0:00</b> / 0:00';
 renderTakes();
+renderVideoRow(null);
 syncBackBtn();
 requestAnimationFrame(refitCanvas);
 toast('رجعت للكاميرا.');
@@ -985,6 +1110,7 @@ el.video.srcObject = S.camStream;
 }
 el.stage.classList.toggle('audio-mode', take ? take.mode === 'audio' : S.mode === 'audio');
 renderTakes();
+renderVideoRow(take);
 requestAnimationFrame(() => { sizeCanvas(); drawTakeWave(); });
 el.tcode.innerHTML = '<b>0:00</b> / ' + fmt(S.dur);
 syncBackBtn();
@@ -1105,6 +1231,9 @@ applyMode();
 await openDevices();
 }));
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
+if (el.pauseBtn) el.pauseBtn.addEventListener('click', togglePause);
+if (el.recovYes) el.recovYes.addEventListener('click', () => { const r = PENDING_RECOVERY; try { el.recovDlg.close(); } catch (e) {} PENDING_RECOVERY = null; if (r) restoreRecovery(r); });
+if (el.recovNo) el.recovNo.addEventListener('click', () => { try { el.recovDlg.close(); } catch (e) {} PENDING_RECOVERY = null; recovClear(); toast('مسحت التسجيل القديم.'); });
 const zb = document.getElementById('camZoomBtn');
 if (zb) zb.addEventListener('click', () => {
 if (!S.screenStream) { toast('التكبير بيشتغل لما تكون مشارك الشاشة. اختار الشاشة الأول (زرار اختار الشاشة).', 5200); return; }
@@ -1329,6 +1458,8 @@ S.takes = saved.filter(x => x.kind !== 'image').sort((a, b) => b.createdAt - a.c
 S.folders = await loadFolders();
 renderTakes();
 renderFolders();
+updateUsage();
+checkRecovery();
 await listDevices();
 // نظهر إذن الأجهزة من غير ما نسجل
 try {
@@ -1783,6 +1914,7 @@ if (!ev.target.closest('#menu') && !ev.target.closest('[data-menu]')) el.menu.cl
 async function downloadTake(id, which) {
 const t = S.takes.find(x => x.id === id);
 if (!t) return;
+toast('بيصدّر… استنى ثانية.', 2500);
 const ex = await buildExport(t);
 const base = safeName(t.name);
 if (which === 'both' || which === 'video') {
@@ -1793,7 +1925,11 @@ if (which === 'audio') {
 if (ex.audio) saveBlob(ex.audio, base + '-audio.' + (ex.audio.type.includes('wav') ? 'wav' : 'webm'));
 else toast('التيك ده مفيش فيه صوت.');
 }
-if (ex.cut) toast(ex.videoExact || ex.audioExact ? 'اتحفظ بالمقطع اللي حددته.' : 'المقطع اتحفظ من غير قص دقيق، و هبعت معاه نقاط القص.', 5000);
+const saved = [];
+if ((which === 'both' || which === 'video') && ex.video) saved.push(base + '-video.' + (ex.video.type.includes('mp4') ? 'mp4' : 'webm'));
+if ((which === 'both' || which === 'audio') && ex.audio) saved.push(base + '-audio.' + (ex.audio.type.includes('wav') ? 'wav' : 'webm'));
+if (saved.length) toast('اتحمّل: ' + saved.join(' + ') + (saved.length > 1 ? ' — لو المتصفح منع التاني، اسمح بالتحميل المتعدد و جرّب تاني.' : ''), 7000);
+if (ex.cut) setTimeout(() => toast(ex.videoExact || ex.audioExact ? 'اتحفظ بالمقطع اللي حددته.' : 'المقطع اتحفظ من غير قص دقيق، و هبعت معاه نقاط القص.', 5000), 7200);
 }
 /* ---------- الرفع ---------- */
 function ghErrMsg(e) {
@@ -1940,31 +2076,41 @@ el.zoom.dispatchEvent(new Event('input'));
 async function cutTake() {
 const t = getSelected();
 if (!t) return toast('اختار تيك الأول.');
-if (!t.audioBlob) return toast('التيك ده مفيهوش صوت يتقص.');
-if (!t.trim) return toast('حدد بداية و نهاية على الموجة الأول.');
+if (!t.trim) return toast('حدد الأول: اسحب المقابض على الموجة عشان تحدد المقطع اللي عايز تقصه.', 6000);
 const a = t.trim.a, b = t.trim.b;
+if (a < 0.05 && b > t.duration - 0.05) return toast('حدد الأول: اسحب المقابض على الموجة عشان تحدد المقطع اللي عايز تقصه.', 6000);
 if (b - a < 0.2) return toast('المقطع قصير أوي. وسّعه شوية.');
 toast('بيقص…');
-const wav = await trimAudioWav(t.audioBlob, a, b);
-if (!wav) return toast('مش قادر أقص الصوت ده.');
+let video = null, audio = null;
+if (t.videoBlob) {
+try {
+const sliced = sliceWebm(await t.videoBlob.arrayBuffer(), a, b);
+if (sliced && sliced.size > 1000 && await verifyVideo(sliced)) video = sliced;
+else { const re = await reencodeVideo(t, a, b, () => {}); if (re && re.size > 1000) video = re; }
+} catch (e) {}
+if (!video) return toast('مش قادر أقص الفيديو ده. جرّب تصدّر المقطع من غير قص.', 6000);
+}
+if (t.audioBlob) { try { audio = await trimAudioWav(t.audioBlob, a, b); } catch (e) {} }
+if (!video && !audio) return toast('مش قادر أقص التيك ده.');
 const nt = {
 id: 't' + Date.now().toString(36),
 name: t.name + ' - مقصوص',
-mode: 'audio',
+mode: video ? (audio ? 'both' : 'video') : 'audio',
 duration: b - a,
 createdAt: Date.now(),
-size: wav.size,
-videoBlob: null,
-audioBlob: wav,
+size: (video ? video.size : 0) + (audio ? audio.size : 0),
+videoBlob: video,
+audioBlob: audio,
 trim: null,
 from: t.id,
 };
-nt.peaks = await peaksFromBlob(wav);
+nt.peaks = audio ? await peaksFromBlob(audio) : [];
 S.takes.unshift(nt);
 await persist(nt);
 renderTakes();
 selectTake(nt.id);
-toast('اتعمل مقطع جديد بالمقطع اللي حددته. الأصل لسه في القائمة.', 6000);
+updateUsage();
+toast('اتعمل مقطع جديد بالمقطع اللي حددته (فيديو و صوت). الأصل لسه في القائمة.', 6000);
 }
 /* ---------- اختبار داخلي ---------- */
 async function runSelfTest() {
