@@ -481,6 +481,8 @@ padding:9px 14px;border-radius:8px;cursor:pointer;min-height:38px;display:flex;a
 .dtab:hover{background:var(--panel2);color:var(--fg)}
 .dtab.on{background:rgba(61,220,151,.14);border-color:var(--mint);color:var(--mint);font-weight:600}
 .dtab#drawerBtn{margin-inline-end:auto}
+a.dtab{text-decoration:none}
+a.dtab:hover{border-color:var(--line)}
 .drawer.collapsed .dtab#drawerBtn .chev{transform:rotate(-90deg)}
 /* الدرج المفتوح: المعاينة تفضل بحجمها و المحتوى بيتحرك */
 .col.maincol{overflow-y:auto;min-height:0}
