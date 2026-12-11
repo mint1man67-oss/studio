@@ -337,9 +337,10 @@ if (S.mode === 'screen') {
 try { el.video.pause(); } catch (e) {}
 el.video.removeAttribute('src');
 el.video.srcObject = null;
+}
+/* نضّف دايمًا: مفيش شاشة = مفيش كلاس و مفيش مربع */
 if (el.stage) el.stage.classList.remove('has-screen');
 if (el.idle) el.idle.style.display = '';
-}
 }
 /* ---------- تركيب الشاشة + الكاميرا ---------- */
 /* مكان واحد لصورة البرواز: لما رسمة 16:9 الجديدة توصل، استبدل frame.svg بيها (نفس الاسم) */
@@ -1018,6 +1019,8 @@ if (S.recording) return;
 const prev = S.mode;
 S.mode = b.dataset.mode;
 if (prev === 'screen' && S.mode !== 'screen') { stopScreen(); }
+/* وضع كاميرا/صوت: اقفل مشاركة الشاشة خالص بدل ما تفضل مربع مخفي */
+if ((S.mode === 'video' || S.mode === 'audio') && S.screenStream) { stopScreen(); toast('قفلت مشاركة الشاشة.'); }
 el.modeBtns.forEach(x => x.classList.toggle('on', x === b));
 el.stage.classList.toggle('audio-mode', S.mode === 'audio');
 el.stage.classList.toggle('screen-mode', S.mode === 'screen');
