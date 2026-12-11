@@ -131,7 +131,9 @@ main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
 /* toast */
 #toast{position:fixed;left:50%;bottom:14px;transform:translate(-50%,140%);max-width:min(620px,94vw);background:#1b2430;border:1px solid #33404f;border-radius:10px;color:#e9edf4;padding:9px 18px;font-size:12.5px;opacity:0;pointer-events:none;transition:transform .2s,opacity .2s;z-index:70;text-align:center;line-height:1.5;box-shadow:0 12px 30px rgba(0,0,0,.45)}
 #toast.show{opacity:1;transform:translate(-50%,0)}
-#toast #toastUndo{margin-inline-start:12px;padding:3px 12px;border-radius:7px;border:1px solid #3d5a49;background:#16241c;color:#7ee0a8;font:inherit;font-weight:600;cursor:pointer}
+#toast #toastUndo{margin-inline-start:12px;padding:3px 12px;border-radius:7px;border:1px solid #3d5a49;background:#16241c;color:#7ee0a8;font:inherit;font-weight:600;cursor:pointer;pointer-events:auto;position:relative;z-index:2}
+#toast.show{pointer-events:none}
+#toast #toastMsg{pointer-events:none}
 #toast #toastUndo:hover{background:#1d3327}
 /* شريط التسجيل ثابت مكانه — الرسائل مش بتزقّه */
 body{transition:padding-bottom .2s}
