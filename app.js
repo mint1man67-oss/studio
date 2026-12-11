@@ -1417,6 +1417,7 @@ if (el.waySel2) el.waySel2.value = S.uploadWay || 'public';
 el.setDlg.hidden = false;
 });
 if (el.cntSel) el.cntSel.addEventListener('change', () => { S.countdown = Number(el.cntSel.value) || 0; try { localStorage.setItem('countdown', String(S.countdown)); } catch (e) {} });
+if (el.fmtSel) el.fmtSel.addEventListener('change', () => { S.format = el.fmtSel.value; try { localStorage.setItem('fmt', S.format); } catch (e) {} });
 if (el.setSave) el.setSave.addEventListener('click', () => {
 S.format = el.fmtSel ? el.fmtSel.value : 'webm';
 S.countdown = el.cntSel ? Number(el.cntSel.value) : 0;
