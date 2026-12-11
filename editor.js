@@ -94,7 +94,7 @@
     folder: 'all', assets: [], folders: [],
     urls: new Map(), els: new Map(), imgs: new Map(),
     hist: { undo: [], redo: [] }, saveT: 0, lastTs: 0, raf: 0,
-    drag: null, ready: false, playhead: 0, inited: false
+    drag: null, ready: false, playhead: 0, inited: false, studioAssets: []
   };
 
   // ============================================================ project model
@@ -144,7 +144,9 @@
     }));
     return out;
   }
-  function asset(id) { return S.assets.find((a) => a.id === id) || null; }
+  function asset(id) {
+    return S.assets.find((a) => a.id === id) || (S.studioAssets || []).find((a) => a.id === id) || null;
+  }
 
   // ============================================================ history
   function snap() { return JSON.stringify(S.proj); }
@@ -237,6 +239,14 @@
 
   function loadAssetBlob(a) {
     if (S.urls.has(a.id)) return Promise.resolve(S.urls.get(a.id));
+    if (a.id.indexOf('st:') === 0) {
+      return studioBlob(a.id).then((blob) => {
+        if (!blob) throw new Error('no studio blob');
+        const u = URL.createObjectURL(blob);
+        S.urls.set(a.id, u);
+        return u;
+      });
+    }
     return get('blobs', a.id).then((rec) => {
       if (!rec || !rec.blob) throw new Error('no blob');
       const u = URL.createObjectURL(rec.blob);
@@ -342,16 +352,20 @@
   }
 
   function renderFolders() {
-    const chips = [{ id: 'all', name: 'الكل' }].concat(S.folders.slice().sort((a, b) => a.at - b.at));
+    const chips = [{ id: 'all', name: 'الكل' }, { id: 'studio', name: 'تسجيلات الاستوديو' }].concat(S.folders.slice().sort((a, b) => a.at - b.at));
     D.folders.innerHTML = chips.map((f) => {
-      const n = f.id === 'all' ? S.assets.length : S.assets.filter((a) => a.folderId === f.id).length;
+      const n = f.id === 'all' ? S.assets.length : f.id === 'studio' ? (S.studioAssets || []).length : S.assets.filter((a) => a.folderId === f.id).length;
       return '<button class="folder' + (S.folder === f.id ? ' on' : '') + '" data-fid="' + f.id + '" title="' + esc(f.name) + '">' +
         ICON.folder +
         '<span>' + esc(f.name) + '</span><i>' + n + '</i></button>';
     }).join('');
     $$('.folder', D.folders).forEach((b) => {
       const fid = b.dataset.fid;
-      b.addEventListener('click', () => { S.folder = fid; renderFolders(); renderAssets(); });
+      b.addEventListener('click', () => {
+        S.folder = fid;
+        if (fid === 'studio') refreshStudio().then(() => { renderFolders(); renderAssets(); });
+        else { renderFolders(); renderAssets(); }
+      });
       b.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('application/x-asset')) { e.preventDefault(); b.classList.add('drop'); } });
       b.addEventListener('dragleave', () => b.classList.remove('drop'));
       b.addEventListener('drop', (e) => {
@@ -372,8 +386,10 @@
   }
 
   function renderAssets() {
-    const list = S.assets.filter((a) => S.folder === 'all' || a.folderId === S.folder)
-      .sort((a, b) => b.addedAt - a.addedAt);
+    const list = (S.folder === 'studio'
+      ? (S.studioAssets || []).slice()
+      : S.assets.filter((a) => S.folder === 'all' || a.folderId === S.folder))
+      .sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
     if (!list.length) {
       D.assets.innerHTML = '<div class="empty">المكتبة فاضية.<br>اضغط «ملفات» أو اسحب ملفات من جهازك هنا.<br><span style="color:#5d6470">الفيديوهات و الصور و الصوت بتتحفظ هنا و تفضل موجودة في أي مشروع.</span></div>';
       return;
@@ -382,9 +398,9 @@
       const th = a.thumb ? '<img src="' + a.thumb + '" alt="">' : '<span class="ph">' + ICON[a.kind] + '</span>';
       return '<div class="acard" draggable="true" data-id="' + a.id + '" title="' + esc(a.name) + '">' +
         '<div class="thumb">' + th + '</div>' +
-        '<span class="badge">' + KINDNAME[a.kind] + '</span>' +
-        '<button class="kill" data-kill="' + a.id + '" title="حذف من المكتبة">' +
-        '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+        '<span class="badge">' + (a.studio ? 'تسجيل' : KINDNAME[a.kind]) + '</span>' +
+        (a.studio ? '' : '<button class="kill" data-kill="' + a.id + '" title="حذف من المكتبة">' +
+        '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>') +
         '<div class="meta"><div class="nm">' + esc(a.name) + '</div><div class="sub">' + fmtShort(a.dur) + ' · ' + bytes(a.size) + '</div></div>' +
         '</div>';
     }).join('');
@@ -405,6 +421,7 @@
   }
 
   function removeAsset(id) {
+    if (id.indexOf('st:') === 0) return toast('ده تسجيل من الاستوديو — بيتمسح من الاستوديو نفسه', true);
     const a = asset(id);
     if (!a) return;
     const used = allClips().filter((x) => x.clip.assetId === id);
@@ -1418,6 +1435,88 @@
     window.addEventListener('beforeunload', () => { if (S.proj) { S.proj.playhead = round3(S.playhead); saveNow(); } });
   }
 
+  // ============================================================ studio takes (read-only bridge)
+  const STUDIO_DB = 'studio-db';
+  let sdb = null;
+  function openStudio() {
+    return new Promise((res) => {
+      try {
+        const has = indexedDB.databases ? indexedDB.databases() : Promise.resolve(null);
+        has.then((dbs) => {
+          if (dbs && dbs.length && !dbs.some((d) => d.name === STUDIO_DB)) return res(null);
+          const rq = indexedDB.open(STUDIO_DB);
+          rq.onsuccess = () => { sdb = rq.result; res(sdb); };
+          rq.onerror = () => res(null);
+          rq.onblocked = () => res(null);
+        }).catch(() => res(null));
+      } catch (e) { res(null); }
+    });
+  }
+  function studioAll() {
+    return openStudio().then((d) => {
+      if (!d || !d.objectStoreNames.contains('takes')) return [];
+      return new Promise((res) => {
+        try {
+          const rq = d.transaction('takes', 'readonly').objectStore('takes').getAll();
+          rq.onsuccess = () => res(rq.result || []);
+          rq.onerror = () => res([]);
+        } catch (e) { res([]); }
+      });
+    });
+  }
+  function studioBlob(sid) {
+    const parts = String(sid).split(':');
+    const tid = parts[1], which = parts[2];
+    return openStudio().then((d) => {
+      if (!d) return null;
+      return new Promise((res) => {
+        try {
+          const rq = d.transaction('takes', 'readonly').objectStore('takes').get(tid);
+          rq.onsuccess = () => {
+            const t = rq.result;
+            if (!t) return res(null);
+            res(which === 'a' ? (t.audioBlob || null) : (t.videoBlob || null));
+          };
+          rq.onerror = () => res(null);
+        } catch (e) { res(null); }
+      });
+    });
+  }
+  function peakThumb(peaks) {
+    const arr = peaks && peaks.peaks ? peaks.peaks : null;
+    if (!arr || !arr.length) return '';
+    const c = document.createElement('canvas');
+    c.width = 220; c.height = 110;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0d0f13'; g.fillRect(0, 0, 220, 110);
+    g.fillStyle = '#3ddc97';
+    const step = Math.max(1, Math.floor(arr.length / 110));
+    for (let x = 0; x < 110; x++) {
+      let m = 0;
+      for (let k = 0; k < step; k++) m = Math.max(m, arr[x * step + k] || 0);
+      const hh = Math.max(2, m * 92);
+      g.fillRect(4 + x * 2, 55 - hh / 2, 1.5, hh);
+    }
+    return c.toDataURL('image/jpeg', 0.7);
+  }
+  function buildStudioAssets(takes) {
+    const out = [];
+    (takes || []).forEach((t) => {
+      const dt = new Date(t.createdAt || Date.now());
+      const nm = (t.name && String(t.name).trim()) || ('تسجيل ' + dt.toLocaleDateString('ar-EG'));
+      const dur = t.duration || 5;
+      if (t.videoBlob) out.push({ id: 'st:' + t.id + ':v', name: nm, kind: 'video', dur: dur, w: 0, h: 0, size: t.videoBlob.size, thumb: '', studio: true, addedAt: t.createdAt || 0 });
+      if (t.audioBlob) out.push({ id: 'st:' + t.id + ':a', name: nm + ' (صوت)', kind: 'audio', dur: dur, w: 0, h: 0, size: t.audioBlob.size, thumb: peakThumb(t.peaks), studio: true, addedAt: t.createdAt || 0 });
+    });
+    return out.sort((a, b) => b.addedAt - a.addedAt);
+  }
+  function refreshStudio() {
+    return studioAll().then((takes) => {
+      S.studioAssets = buildStudioAssets(takes);
+      return S.studioAssets;
+    }).catch(() => { S.studioAssets = []; return []; });
+  }
+
   // ============================================================ init
   function init() {
     if (S.inited) return Promise.resolve();
@@ -1435,6 +1534,7 @@
         bind();
         applyRatio(S.proj.ratio || '16:9', true);
         renderFolders(); renderAssets();
+        refreshStudio().then(() => { renderFolders(); renderAssets(); });
         renderAll();
         saveState(p ? 'محفوظ' : 'مشروع جديد', p ? 'ok' : '');
         if (!p) queueSave();
