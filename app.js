@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), toastBar: $('#toastBar'), trimHint: $('#trimHint'), nameDlg: $('#nameDlg'), nameDlgInput: $('#nameDlgInput'), nameDlgTitle: $('#nameDlgTitle'), nameDlgYes: $('#nameDlgYes'), nameDlgNo: $('#nameDlgNo'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), cursorChk: $('#cursorChk'), brSel: $('#brSel'), micTestBtn: $('#micTestBtn'), toastBar: $('#toastBar'), trimHint: $('#trimHint'), nameDlg: $('#nameDlg'), nameDlgInput: $('#nameDlgInput'), nameDlgTitle: $('#nameDlgTitle'), nameDlgYes: $('#nameDlgYes'), nameDlgNo: $('#nameDlgNo'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -291,7 +291,7 @@ return false;
 }
 try {
 const st = await navigator.mediaDevices.getDisplayMedia({
-video: { frameRate: { ideal: 30 } },
+video: { frameRate: { ideal: 30 }, cursor: (S.cursor === 'never' ? 'never' : 'always') },
 audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
 });
 stopScreen();
@@ -756,7 +756,7 @@ const mime = pickMime(kind);
 if (!mime) { toast('المتصفح مش بيدعم نوع التسجيل ده. جرّب Chrome.'); return; }
 let rec;
 const opts = { mimeType: mime };
-if (kind === 'video') { opts.videoBitsPerSecond = 6000000; if (stream.getAudioTracks().length) opts.audioBitsPerSecond = 192000; }
+if (kind === 'video') { opts.videoBitsPerSecond = (S.bitrate === 'normal' ? 3500000 : 6000000); if (stream.getAudioTracks().length) opts.audioBitsPerSecond = 192000; }
 else opts.audioBitsPerSecond = 192000;
 try { rec = new MediaRecorder(stream, opts); }
 catch (e) { toast('مش قادر أبدأ التسجيل: ' + e.message); return; }
@@ -781,6 +781,8 @@ if (el.pauseBtn) { el.pauseBtn.disabled = false; el.pauseBtn.classList.remove('o
 el.stage.classList.remove('paused');
 lockWake();
 recovStart();
+if (el.chip) { el.chip.dataset.base = el.chip.textContent; }
+S.statsTimer = setInterval(tickStats, 1000);
 tickTimer();
 }
 /* ---------- إيقاف مؤقت / استكمال ---------- */
@@ -967,6 +969,39 @@ row.title = t ? (t.videoBlob ? 'فيديو ' + fmt(dur) : 'التيك ده صو�
 const ph = document.getElementById('vph');
 if (ph) { if (!t || !t.videoBlob) { ph.style.display = 'none'; } }
 }
+async function micTest() {
+if (S.recording) return toast('مش هينفع تختبر المايك و انت بتسجل.', 4000);
+if (!S.micStream) { try { await openDevices(); } catch (e) {} }
+if (!S.micStream) return toast('مفيش مايك. اختار مايك من القائمة الأول.', 5000);
+try {
+const rec = new MediaRecorder(S.micStream, { mimeType: MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : 'audio/webm' });
+const chunks = [];
+rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+toast('اتكلم دلوقتي… ٤ ثواني و هسمّعك.', 4200);
+rec.start(300);
+setTimeout(() => { try { rec.stop(); } catch (e) {} }, 4000);
+rec.onstop = async () => {
+const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
+const url = URL.createObjectURL(blob);
+const a = new Audio(url);
+a.volume = 1;
+a.play().then(() => toast('بسمّعك التسجيل ده. لو مش سامع صوت، المايك مش واصل.', 6000)).catch(() => toast('اتسجل بس المتصفح منع التشغيل. اتأكد من المايك.', 6000));
+const pk = await peaksFromBlob(blob);
+const max = pk && pk.peaks ? Math.max.apply(null, pk.peaks.slice(0, 2000)) : 0;
+if (max < 0.01) toast('الصوت اللي اتسجل ساكت خالص. اتأكد إن المايك مش مكتوم و إن WO Mic متوصل.', 9000);
+setTimeout(() => URL.revokeObjectURL(url), 12000);
+};
+} catch (e) { toast('مش قادر أختبر المايك: ' + e.message, 6000); }
+}
+function tickStats() {
+if (!S.recording) return;
+try {
+const t = ((S.paused ? S.pauseAt : performance.now()) - S.startedAt) / 1000;
+const bytes = S.chunks.video.reduce((a, b) => a + b.size, 0) + S.chunks.audio.reduce((a, b) => a + b.size, 0);
+const base = el.chip && el.chip.dataset.base ? el.chip.dataset.base : (el.chip ? el.chip.textContent : '');
+if (el.chip) { if (!el.chip.dataset.base) el.chip.dataset.base = base; el.chip.textContent = base + ' · ' + fmt(t) + ' · ' + (bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' ميجا' : Math.max(0, Math.round(bytes / 1024)) + ' كيلو'); }
+} catch (e) {}
+}
 function renderVideoRow(t) {
 paintVideoRow(t);
 if (t && t.videoBlob && !t.thumbs) { buildThumbs(t).then(() => { if (S.selectedId === t.id) paintVideoRow(t); }); }
@@ -1029,6 +1064,8 @@ syncBackBtn();
 clearInterval(S.timerId);
 const elapsed = ((S.paused ? S.pauseAt : performance.now()) - S.startedAt) / 1000;
 if (recovTimer) { clearInterval(recovTimer); recovTimer = null; }
+if (S.statsTimer) { clearInterval(S.statsTimer); S.statsTimer = null; }
+if (el.chip && el.chip.dataset.base) { el.chip.textContent = el.chip.dataset.base; delete el.chip.dataset.base; }
 recovClear();
 document.title = BASE_TITLE;
 unlockWake();
@@ -1257,6 +1294,7 @@ el.takesList.innerHTML = '<div class="empty">لسه مفيش تسجيلات.<br>
 return;
 }
 const q = (S.q || '').trim().toLowerCase();
+/* العداد بيتحسب بعد الفلترة تحت */
 let list = S.takes.filter(t => {
 if (q && !(String(t.name || '').toLowerCase().includes(q))) return false;
 if (S.fType && S.fType !== 'all' && t.mode !== S.fType) return false;
@@ -1264,6 +1302,7 @@ return true;
 });
 const srt = S.fSort || 'new';
 list = list.slice().sort((a, b) => srt === 'old' ? (a.createdAt || 0) - (b.createdAt || 0) : srt === 'name' ? String(a.name).localeCompare(String(b.name), 'ar') : srt === 'size' ? (b.size || 0) - (a.size || 0) : srt === 'dur' ? (b.duration || 0) - (a.duration || 0) : (b.createdAt || 0) - (a.createdAt || 0));
+el.takesCount.textContent = String(list.length);
 if (!list.length) {
 el.takesList.innerHTML = '<div class="empty">مفيش تسجيل مطابق للبحث.<br>جرّب كلمة تانية أو «الكل».</div>';
 return;
@@ -1548,6 +1587,15 @@ if (el.cntSel) el.cntSel.value = String(S.countdown || 0);
 if (el.waySel2) el.waySel2.value = S.uploadWay || 'public';
 el.setDlg.hidden = false;
 });
+if (el.cursorChk) {
+el.cursorChk.checked = (S.cursor !== 'never');
+el.cursorChk.addEventListener('change', () => { S.cursor = el.cursorChk.checked ? 'always' : 'never'; try { localStorage.setItem('cursor_mode', S.cursor); } catch (e) {} });
+}
+if (el.brSel) {
+el.brSel.value = S.bitrate || 'high';
+el.brSel.addEventListener('change', () => { S.bitrate = el.brSel.value; try { localStorage.setItem('bitrate', S.bitrate); } catch (e) {} });
+}
+if (el.micTestBtn) el.micTestBtn.addEventListener('click', micTest);
 if (el.cntSel) el.cntSel.addEventListener('change', () => { S.countdown = Number(el.cntSel.value) || 0; try { localStorage.setItem('countdown', String(S.countdown)); } catch (e) {} });
 if (el.fmtSel) el.fmtSel.addEventListener('change', () => { S.format = el.fmtSel.value; try { localStorage.setItem('fmt', S.format); } catch (e) {} });
 if (el.setSave) el.setSave.addEventListener('click', () => {
@@ -1656,6 +1704,8 @@ S.format = localStorage.getItem('fmt') || 'webm';
 S.countdown = Number(localStorage.getItem('countdown') || 0);
 S.screenMic = localStorage.getItem('screen_mic') !== '0';
 S.pipCorner = localStorage.getItem('pip_corner') || 'br';
+S.cursor = localStorage.getItem('cursor_mode') || 'always';
+S.bitrate = localStorage.getItem('bitrate') || 'high';
 S.quality = localStorage.getItem('quality') || 'max';
 S.fps = Number(localStorage.getItem('fps') || 30) || 30;
 S.speed = Number(localStorage.getItem('speed') || 1) || 1;
@@ -1904,7 +1954,7 @@ canvas.width = videoEl.videoWidth; canvas.height = videoEl.videoHeight;
 const ctx = canvas.getContext('2d');
 const stream = canvas.captureStream(30);
 const mime = pickMime('video');
-const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6000000 });
+const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: (S.bitrate === 'normal' ? 3500000 : 6000000) });
 const chunks = [];
 rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
 rec.onstop = () => {
@@ -2123,7 +2173,7 @@ const b = ev.target.closest('button'); if (!b) return;
 const id = el.menu.dataset.id;
 el.menu.classList.remove('show');
 if (b.dataset.act === 'rename') return startRename(id);
-if (b.dataset.act === 'montage') { window.open('editor.html?take=' + encodeURIComponent(id), '_blank'); toast('فتحت المونتاج في تاب جديد.', 4000); return; }
+if (b.dataset.act === 'montage') { const w = window.open('editor.html?take=' + encodeURIComponent(id), 'studio_montage'); if (w) { try { w.focus(); } catch (e) {} } toast('فتحت المونتاج.', 4000); return; }
 downloadTake(id, b.dataset.act);
 });
 document.addEventListener('click', (ev) => {
@@ -2142,7 +2192,7 @@ setExportProgress(0.35, 'بيصدّر…');
 setTimeout(() => setExportProgress(0.8, 'بيجهّز الملف…'), 60);
 saveBlob(blob, base + '.' + ext);
 setTimeout(() => setExportProgress(1, 'خلص'), 160);
-toast('اتحمّل ملف واحد جاهز للشير: ' + base + '.' + ext, 8000);
+toast('اتحمّل ملف واحد جاهز للشير: ' + base + '.' + ext + ' · ' + (blob.size >= 1048576 ? (blob.size / 1048576).toFixed(1) + ' ميجا' : Math.round(blob.size / 1024) + ' كيلو'), 8000);
 setTimeout(() => setExportProgress(null), 1600);
 return;
 }
@@ -2164,7 +2214,7 @@ if ((which === 'both' || which === 'video') && ex.video) saved.push(base + '-vid
 if ((which === 'both' || which === 'audio') && ex.audio) saved.push(base + '-audio.' + (ex.audio.type.includes('wav') ? 'wav' : 'webm'));
 setExportProgress(1, 'خلص');
 setTimeout(() => setExportProgress(null), 1600);
-if (saved.length) toast('اتحمّل: ' + saved.join(' + ') + (saved.length > 1 ? ' — لو المتصفح منع التاني، اسمح بالتحميل المتعدد و جرّب تاني.' : ''), 7000);
+if (saved.length) toast('اتحمّل: ' + saved.join(' + ') + ' · ' + ((ex.video ? ex.video.size : 0) + (ex.audio ? ex.audio.size : 0) >= 1048576 ? (((ex.video ? ex.video.size : 0) + (ex.audio ? ex.audio.size : 0)) / 1048576).toFixed(1) + ' ميجا' : Math.round(((ex.video ? ex.video.size : 0) + (ex.audio ? ex.audio.size : 0)) / 1024) + ' كيلو') + (saved.length > 1 ? ' — لو المتصفح منع التاني، اسمح بالتحميل المتعدد و جرّب تاني.' : ''), 7000);
 if (ex.cut) setTimeout(() => toast(ex.videoExact || ex.audioExact ? 'اتحفظ بالمقطع اللي حددته.' : 'المقطع اتحفظ من غير قص دقيق، و هبعت معاه نقاط القص.', 5000), 7200);
 }
 /* ---------- الرفع ---------- */
@@ -2599,10 +2649,17 @@ toast('اتشال من الفولدر.');
 return;
 }
 if (folderId === '__new') {
-const f = { id: 'f' + Date.now().toString(36), name: 'فولدر ' + (S.folders.length + 1), createdAt: Date.now() };
+askName('اسم الفولدر الجديد', 'فولدر ' + (S.folders.length + 1), async (v) => {
+const f = { id: 'f' + Date.now().toString(36), name: (v || '').trim() || ('فولدر ' + (S.folders.length + 1)), createdAt: Date.now() };
 S.folders.push(f);
 await persistFolder(f);
-folderId = f.id;
+t.folderId = f.id;
+await persist(t);
+saveTakeToDisk(t).catch(() => {});
+renderTakes(); renderFolders(); renderFolderPage();
+toast('اتعمل فولدر «' + f.name + '» و التيك اتحط فيه.', 5000);
+});
+return;
 }
 t.folderId = folderId;
 await persist(t);
