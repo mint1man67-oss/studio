@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), toastMsg: $('#toastMsg'), toastUndo: $('#toastUndo'), delDlg: $('#delDlg'), delName: $('#delName'), delYes: $('#delYes'), delNo: $('#delNo'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), retryDev: $('#retryDev'), nameDlg: $('#nameDlg'), nameDlgInput: $('#nameDlgInput'), nameDlgTitle: $('#nameDlgTitle'), nameDlgYes: $('#nameDlgYes'), nameDlgNo: $('#nameDlgNo'), takeSearch: $('#takeSearch'), takeType: $('#takeType'), takeSort: $('#takeSort'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -1366,6 +1366,9 @@ if (el.takeSort) el.takeSort.addEventListener('change', () => { S.fSort = el.tak
 if (el.toastUndo) el.toastUndo.addEventListener('click', undoDelete);
 if (el.delYes) el.delYes.addEventListener('click', () => { const id = DEL_TARGET; DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} if (id) deleteTake(id); });
 if (el.delNo) el.delNo.addEventListener('click', () => { DEL_TARGET = null; try { el.delDlg.close(); } catch (e) {} });
+if (el.nameDlgYes) el.nameDlgYes.addEventListener('click', () => { const v = el.nameDlgInput ? el.nameDlgInput.value : ''; const fn = NAME_DLG_OK; NAME_DLG_OK = null; try { el.nameDlg.close(); } catch (e) {} if (fn) fn(v); });
+if (el.nameDlgNo) el.nameDlgNo.addEventListener('click', () => { NAME_DLG_OK = null; try { el.nameDlg.close(); } catch (e) {} });
+if (el.nameDlgInput) el.nameDlgInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (el.nameDlgYes) el.nameDlgYes.click(); } });
 if (el.gridBtn) el.gridBtn.addEventListener('click', () => {
 const on = !el.gridOv.classList.contains('show');
 el.gridOv.classList.toggle('show', on);
@@ -2559,6 +2562,7 @@ const n = folderItems(f.id).length;
 return '<div class="fcard" data-fold="' + f.id + '">' +
 '<div class="fic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>' +
 '<b>' + escHtml(f.name) + '</b><span><bdi>' + n + ' عنصر · ' + mb(folderTotalSize(f.id)) + ' MB</bdi></span>' +
+'<button class="iconbtn" data-foldren="' + f.id + '" title="غيّر اسم الفولدر" style="align-self:flex-end;margin-inline-end:6px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4l10-10-4-4L4 16z"/></svg></button>' +
 '<button class="iconbtn" data-folddel="' + f.id + '" title="امسح الفولدر" style="align-self:flex-end"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button>' +
 '</div>';
 }).join('');
@@ -2654,9 +2658,20 @@ try { url = URL.createObjectURL(im.blob); } catch (e) {}
 return '<div class="imgwrap"><img src="' + url + '" alt="' + escHtml(im.name) + '"><button data-imgrm="' + im.id + '">×</button></div>';
 }).join('');
 }
+function askName(title, def, onOk) {
+if (!el.nameDlg || !el.nameDlg.showModal) { const v = prompt(title, def || ''); if (v !== null) onOk(v); return; }
+if (el.nameDlgTitle) el.nameDlgTitle.textContent = title;
+if (el.nameDlgInput) el.nameDlgInput.value = def || '';
+NAME_DLG_OK = onOk;
+try { el.nameDlg.showModal(); } catch (e) {}
+setTimeout(() => { try { el.nameDlgInput.focus(); el.nameDlgInput.select(); } catch (e) {} }, 60);
+}
+let NAME_DLG_OK = null;
 async function newFolder() {
-const n = S.folders.length + 1;
-const f = { id: 'f' + Date.now().toString(36), name: 'فولدر ' + n, createdAt: Date.now() };
+askName('اسم الفولدر الجديد', 'فولدر ' + (S.folders.length + 1), (v) => createFolder(v));
+}
+async function createFolder(name) {
+const f = { id: 'f' + Date.now().toString(36), name: (name || '').trim() || ('فولدر ' + (S.folders.length + 1)), createdAt: Date.now() };
 S.folders.push(f);
 await persistFolder(f);
 renderFolders();
@@ -2847,6 +2862,8 @@ const fnew = document.getElementById('filesNew');
 if (fnew) fnew.addEventListener('click', newFolder);
 const grid = document.getElementById('filesGrid');
 if (grid) grid.addEventListener('click', (ev) => {
+const ren = ev.target.closest('[data-foldren]');
+if (ren) { ev.stopPropagation(); const fid = ren.dataset.foldren; const f = S.folders.find(x => x.id === fid); if (f) askName('اسم الفولدر', f.name, async (v) => { const nm = (v || '').trim(); if (!nm) return; f.name = nm; await persistFolder(f); renderFolders(); renderTakes(); if (openFolderId === f.id) { const inp = document.getElementById('foldName'); if (inp) inp.value = nm; } toast('اتغير اسم الفولدر.', 3500); }); return; }
 const del = ev.target.closest('[data-folddel]');
 if (del) { ev.stopPropagation(); deleteFolder(del.dataset.folddel); return; }
 const card = ev.target.closest('[data-fold]');
