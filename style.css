@@ -328,3 +328,9 @@ dialog.man{width:min(620px,94vw)}
 .zoombtn.on .ico1{display:none}
 .zoombtn.on .ico2{display:block}
 @media (max-width:1080px){.zoombtn .zlabel{display:none}.zoombtn{padding:8px 10px}}
+
+/* برواز الكاميرا (طبقة عرض فوق المعاينة — مش جزء من التسجيل) */
+.camframe{position:absolute;display:none;pointer-events:none;z-index:6;background-repeat:no-repeat;background-size:100% 100%;background-position:center;filter:drop-shadow(0 10px 26px rgba(0,0,0,.45))}
+.camframe.show{display:block}
+/* البرواز = الستايج 16:9، و الكاميرا جوه فتحته بالظبط من غير قص */
+.stage.has-frame video{object-fit:contain}
