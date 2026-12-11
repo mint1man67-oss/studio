@@ -119,7 +119,10 @@
     S.proj.tracks.forEach((t) => t.clips.forEach((c) => { m = Math.max(m, c.start + (c.out - c.in)); }));
     return m;
   }
-  function clipDur(c) { return Math.max(0, c.out - c.in); }
+  function clipDur(c) {
+    const sp = (c.kind === 'text' || c.kind === 'sticker') ? 1 : (c.speed || 1);
+    return Math.max(0, (c.out - c.in) / sp);
+  }
   function clipEnd(c) { return c.start + clipDur(c); }
   function trackById(id) { return S.proj.tracks.find((t) => t.id === id); }
   function findClip(trackId, clipId) {
@@ -502,7 +505,7 @@
       const a = asset(c.assetId);
       if (a && a.thumb) bg = 'background-image:url(' + a.thumb + ');background-size:auto 100%;background-repeat:repeat-x';
     }
-    const label = c.kind === 'text' ? (c.text || 'نص') : (asset(c.assetId) ? asset(c.assetId).name : 'ملف ناقص');
+    const label = c.kind === 'text' ? (c.text || 'نص') : c.kind === 'sticker' ? (c.emoji || 'استيكر') : (asset(c.assetId) ? asset(c.assetId).name : 'ملف ناقص');
     return '<div class="clip k-' + c.kind + (isSel ? ' sel' : '') + '" data-tid="' + t.id + '" data-cid="' + c.id + '"' +
       ' style="left:' + (c.start * S.px) + 'px;width:' + w + 'px" title="' + esc(label) + '">' +
       '<div class="fill" style="' + bg + '"></div>' +
@@ -674,7 +677,7 @@
       const d1 = round3(t - clip.start);
       const rest = round3(clipDur(clip) - d1);
       const right = Object.assign({}, clip, { id: uid('c'), start: round3(t) });
-      if (clip.kind === 'text') {
+      if (clip.kind === 'text' || clip.kind === 'sticker') {
         clip.out = round3(d1);
         right.in = 0;
         right.out = round3(rest);
@@ -787,34 +790,180 @@
     });
     g.restore();
   }
+  // ---- keyframes / effects -------------------------------------------
+  function kfList(c, prop) { return (c.kf && c.kf[prop]) || null; }
+  function kfVal(c, prop, local, def) {
+    const arr = kfList(c, prop);
+    if (!arr || !arr.length) return def;
+    if (arr.length === 1) return arr[0].v;
+    const L = Math.max(0.001, clipDur(c));
+    if (local <= arr[0].t) return arr[0].v;
+    const last = arr[arr.length - 1];
+    if (local >= last.t) return last.v;
+    for (let i = 0; i < arr.length - 1; i++) {
+      const a = arr[i], b = arr[i + 1];
+      if (local >= a.t && local <= b.t) {
+        const k = (local - a.t) / Math.max(0.0001, b.t - a.t);
+        const e = k * k * (3 - 2 * k);
+        return a.v + (b.v - a.v) * e;
+      }
+    }
+    return def;
+  }
+  function hasKf(c) {
+    if (!c.kf) return false;
+    return ['x', 'y', 'sc', 'rot', 'op'].some((k) => c.kf[k] && c.kf[k].length);
+  }
+  function filterStr(c) {
+    const f = c.filter || {};
+    const parts = [];
+    if (f.b != null && f.b !== 100) parts.push('brightness(' + f.b + '%)');
+    if (f.c != null && f.c !== 100) parts.push('contrast(' + f.c + '%)');
+    if (f.s != null && f.s !== 100) parts.push('saturate(' + f.s + '%)');
+    if (f.h) parts.push('hue-rotate(' + f.h + 'deg)');
+    if (f.sep) parts.push('sepia(' + f.sep + '%)');
+    if (f.blur) parts.push('blur(' + f.blur + 'px)');
+    return parts.length ? parts.join(' ') : 'none';
+  }
+  const keyCanvas = document.createElement('canvas');
+  function chromaDraw(src, c, dw, dh) {
+    const kw = 320, kh = Math.max(1, Math.round(kw * (dh / dw)));
+    if (keyCanvas.width !== kw || keyCanvas.height !== kh) { keyCanvas.width = kw; keyCanvas.height = kh; }
+    const kg = keyCanvas.getContext('2d', { willReadFrequently: true });
+    kg.clearRect(0, 0, kw, kh);
+    kg.drawImage(src, 0, 0, kw, kh);
+    const img = kg.getImageData(0, 0, kw, kh), d = img.data;
+    const kc = hexRgb(c.key.color || '#00ff00');
+    const tol = (c.key.tol == null ? 40 : c.key.tol) * 2.55;
+    for (let i = 0; i < d.length; i += 4) {
+      const dr = d[i] - kc[0], dg = d[i + 1] - kc[1], db = d[i + 2] - kc[2];
+      const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+      if (dist < tol) d[i + 3] = 0;
+      else if (dist < tol * 1.5) d[i + 3] = Math.round(d[i + 3] * ((dist - tol) / (tol * 0.5)));
+    }
+    kg.putImageData(img, 0, 0);
+    return keyCanvas;
+  }
+  function hexRgb(h) {
+    h = String(h || '#00ff00').replace('#', '');
+    if (h.length === 3) h = h.split('').map((x) => x + x).join('');
+    return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
+  }
+  function animAlpha(c, local) {
+    const a = c.anim;
+    if (!a || !a.type || a.type === 'none') return 1;
+    const d = Math.max(0.05, a.dur || 0.6);
+    const k = clamp(local / d, 0, 1);
+    if (a.type === 'fade') return k;
+    if (a.type === 'dip') return k;
+    return clamp(k * 1.6, 0, 1);
+  }
+  function animOffset(c, local, W, H) {
+    const a = c.anim;
+    if (!a || !a.type || a.type === 'none') return { dx: 0, dy: 0, sc: 1 };
+    const d = Math.max(0.05, a.dur || 0.6);
+    const k = clamp(local / d, 0, 1);
+    const e = 1 - Math.pow(1 - k, 3);
+    if (a.type === 'up') return { dx: 0, dy: (1 - e) * H * 0.18, sc: 1 };
+    if (a.type === 'down') return { dx: 0, dy: -(1 - e) * H * 0.18, sc: 1 };
+    if (a.type === 'right') return { dx: (1 - e) * W * 0.2, dy: 0, sc: 1 };
+    if (a.type === 'left') return { dx: -(1 - e) * W * 0.2, dy: 0, sc: 1 };
+    if (a.type === 'pop') return { dx: 0, dy: 0, sc: 0.82 + 0.18 * e };
+    return { dx: 0, dy: 0, sc: 1 };
+  }
+  function transProgress(c, local) {
+    const tr = c.trans;
+    if (!tr || !tr.type || tr.type === 'none') return null;
+    const d = Math.max(0.05, tr.dur || 0.6);
+    if (local > d) return null;
+    return { p: clamp(local / d, 0, 1), type: tr.type, d: d };
+  }
+  function drawClip(g, c, local, W, H) {
+    const tr = transProgress(c, local);
+    const p = tr ? tr.p : 1;
+    const aAnim = animAlpha(c, local);
+    const ao = animOffset(c, local, W, H);
+    let alpha = (c.opacity == null ? 1 : c.opacity) * aAnim * (c.kind === 'text' || c.kind === 'sticker' ? 1 : 1);
+    if (tr && (tr.type === 'fade' || tr.type === 'dip')) alpha *= p;
+    if (alpha <= 0.004) return;
+    const sc = (c.scale == null ? 1 : c.scale) * kfVal(c, 'sc', local, 1) * ao.sc * (tr && tr.type === 'zoom' ? 1.35 - 0.35 * p : 1);
+    const rot = ((c.rot || 0) + kfVal(c, 'rot', local, 0)) * Math.PI / 180;
+    const kx = kfVal(c, 'x', local, 0) * W + ao.dx + (tr && tr.type === 'slide' ? (1 - p) * W * 0.9 : 0);
+    const ky = kfVal(c, 'y', local, 0) * H + ao.dy;
+    g.save();
+    g.globalAlpha = clamp(alpha, 0, 1);
+    if (c.blend && c.blend !== 'normal') g.globalCompositeOperation = c.blend;
+    if (c.kind === 'text' || c.kind === 'sticker') {
+      g.translate(W / 2 + kx, H / 2 + ky);
+      g.rotate(rot);
+      g.scale(sc, sc);
+      g.translate(-W / 2, -H / 2);
+      if (c.kind === 'text') drawText(g, c, W, H);
+      else {
+        const size = Math.max(10, (c.size || 0.18) * W);
+        g.font = size + 'px "Segoe UI Emoji","Noto Color Emoji",system-ui,sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(c.emoji || '⭐', W / 2, H / 2);
+      }
+      g.restore();
+      return;
+    }
+    const a = asset(c.assetId);
+    if (!a) { g.restore(); return; }
+    let src = null, sw = 0, sh = 0;
+    if (a.kind === 'image') {
+      const im = imgFor(a);
+      if (im && im.complete && im.naturalWidth) { src = im; sw = im.naturalWidth; sh = im.naturalHeight; }
+    } else if (a.kind === 'video') {
+      const rec = ensureEl(a);
+      if (rec && rec.el && rec.el.readyState >= 2) {
+        const v = rec.el;
+        if (!S.playing) {
+          const want = clamp(c.in + (S.playhead - c.start) * (c.speed || 1), 0, Math.max(0, (a.dur || 0) - 0.02));
+          if (Math.abs(v.currentTime - want) > 0.06) { try { v.currentTime = want; } catch (e) {} }
+        }
+        src = v; sw = v.videoWidth || a.w; sh = v.videoHeight || a.h;
+      }
+    }
+    if (!src) { g.restore(); return; }
+    const crop = c.crop || { x: 0, y: 0, w: 1, h: 1 };
+    const sx = crop.x * sw, sy = crop.y * sh, swc = Math.max(1, crop.w * sw), shc = Math.max(1, crop.h * sh);
+    let drawSrc = src;
+    if (c.key && c.key.on) {
+      try { drawSrc = chromaDraw(src, c, swc, shc); } catch (e) { drawSrc = src; }
+    }
+    const fs = filterStr(c);
+    if (fs !== 'none') g.filter = fs;
+    if (tr && tr.type === 'blur') g.filter = (fs === 'none' ? '' : fs + ' ') + 'blur(' + (8 * (1 - p)).toFixed(1) + 'px)';
+    const fit = Math.min(W / swc, H / shc);
+    const dw = swc * fit, dh = shc * fit;
+    g.translate(W / 2 + kx, H / 2 + ky);
+    g.rotate(rot);
+    g.scale(sc, sc);
+    g.translate(-dw / 2, -dh / 2);
+    if (tr && tr.type === 'wipe') {
+      g.beginPath();
+      g.rect(0, 0, dw * p, dh);
+      g.clip();
+    }
+    g.drawImage(drawSrc, sx, sy, swc, shc, 0, 0, dw, dh);
+    g.restore();
+  }
   function drawPreview() {
     const W = D.cv.width, H = D.cv.height;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.filter = 'none';
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, W, H);
     if (!S.proj) return;
-    const act = activeAt(S.playhead);
-    const order = S.proj.tracks.slice().reverse();
-    order.forEach((t) => {
+    S.proj.tracks.slice().reverse().forEach((t) => {
       t.clips.forEach((c) => {
         if (!(S.playhead >= c.start - 0.001 && S.playhead < clipEnd(c) - 0.001)) return;
-        if (c.kind === 'text') { drawText(ctx, c, W, H); return; }
-        const a = asset(c.assetId);
-        if (!a) return;
-        if (a.kind === 'image') {
-          const im = imgFor(a);
-          if (im && im.complete && im.naturalWidth) drawContain(ctx, im, im.naturalWidth, im.naturalHeight, W, H);
-        } else if (a.kind === 'video') {
-          const rec = ensureEl(a);
-          if (rec && rec.el && rec.el.readyState >= 2) {
-            const v = rec.el;
-            if (!S.playing) {
-              const want = clamp(c.in + (S.playhead - c.start), 0, Math.max(0, (a.dur || 0) - 0.02));
-              if (Math.abs(v.currentTime - want) > 0.06) { try { v.currentTime = want; } catch (e) {} }
-            }
-            drawContain(ctx, v, v.videoWidth || a.w, v.videoHeight || a.h, W, H);
-          }
-        }
+        const local = S.playhead - c.start;
+        drawClip(ctx, c, local, W, H);
       });
     });
     D.emptyHint.style.display = dur() > 0 ? 'none' : 'flex';
@@ -895,77 +1044,197 @@
   function insRow(label, val) {
     return '<div class="insrow"><span>' + label + '</span><b>' + val + '</b></div>';
   }
+  const STICKERS = ['⭐', '🔥', '💚', '😂', '👍', '❤️', '✨', '🎬', '🎧', '📌', '✅', '❗', '💡', '🚀', '🎉', '😮', '🙌', '👀'];
+  const ANIMS = [['none', 'بدون'], ['fade', 'ظهور'], ['up', 'من تحت'], ['down', 'من فوق'], ['left', 'من اليمين'], ['right', 'من الشمال'], ['pop', 'تكبير'], ['dip', 'خفت']];
+  const TRANS = [['none', 'بدون'], ['fade', 'تلاشي'], ['slide', 'انزلاق'], ['zoom', 'زووم'], ['wipe', 'مسح'], ['blur', 'بلور'], ['dip', 'خفت']];
+  const BLENDS = [['normal', 'عادي'], ['multiply', 'multiply'], ['screen', 'screen'], ['overlay', 'overlay'], ['lighter', 'lighter'], ['difference', 'difference'], ['hue', 'hue']];
+  function sel(name, opts, val) {
+    return '<select id="' + name + '">' + opts.map((o) => '<option value="' + o[0] + '"' + (String(val) === String(o[0]) ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+  }
+  function rng(id, label, min, max, step, val, unit) {
+    return '<label class="insfield"><span>' + label + '</span><input id="' + id + '" type="range" min="' + min + '" max="' + max + '" step="' + step + '" value="' + val + '"><b class="rv" id="' + id + 'v">' + val + (unit || '') + '</b></label>';
+  }
   function renderInspector() {
-    const sel = selected();
-    if (!sel) {
-      D.insBody.innerHTML = '<div class="insempty" id="insEmpty">اختار مقطع من التايم لاين عشان تشوف خصائصه.</div>';
+    const cur = selected();
+    if (!cur) {
+      D.insBody.innerHTML = '<div class="insempty">اختار مقطع من التايم لاين عشان تشوف خصائصه.</div>' +
+        '<div class="insgroup"><b>استيكر سريع</b><div class="stickgrid">' +
+        STICKERS.map((e) => '<button class="stick" data-emoji="' + e + '">' + e + '</button>').join('') + '</div></div>';
+      bindStickers();
       return;
     }
-    const c = sel.clip;
+    const c = cur.clip;
     const a = c.assetId ? asset(c.assetId) : null;
-    let html = '';
-    html += '<div class="institle">' + ICON[c.kind] + '<span>' + esc(c.kind === 'text' ? (c.text || 'نص') : (a ? a.name : 'ملف ناقص')) + '</span></div>';
-    html += '<div class="insrows">' + insRow('النوع', KINDNAME[c.kind]) + insRow('المسار', esc(sel.track.name)) + '</div>';
-    if (a) html += '<div class="insrows">' + insRow('المصدر', fmt(a.dur) + (a.w ? ' · ' + a.w + '×' + a.h : '')) + '</div>';
-    html += '<div class="insgroup"><b>التوقيت</b>' +
+    const isVisual = c.kind !== 'audio';
+    const isGraphic = c.kind === 'text' || c.kind === 'sticker';
+    let h = '';
+    h += '<div class="institle">' + ICON[c.kind === 'sticker' ? 'text' : c.kind] + '<span>' + esc(isGraphic ? (c.kind === 'sticker' ? ('استيكر ' + (c.emoji || '')) : (c.text || 'نص')) : (a ? a.name : 'ملف ناقص')) + '</span></div>';
+    h += '<div class="insrows">' + insRow('النوع', c.kind === 'sticker' ? 'استيكر' : KINDNAME[c.kind]) + insRow('المسار', esc(cur.track.name)) + '</div>';
+    if (a) h += '<div class="insrows">' + insRow('المصدر', fmt(a.dur) + (a.w ? ' · ' + a.w + '×' + a.h : '')) + '</div>';
+
+    h += '<div class="insgroup"><b>التوقيت</b>' +
       '<label class="insfield"><span>البداية</span><input id="iStart" type="number" step="0.1" min="0" value="' + round3(c.start) + '"></label>' +
       '<label class="insfield"><span>الطول</span><input id="iDur" type="number" step="0.1" min="0.1" value="' + round3(clipDur(c)) + '"></label>' +
-      (c.kind !== 'text' ?
+      (isGraphic ? '' :
         '<label class="insfield"><span>قص من</span><input id="iIn" type="number" step="0.1" min="0" value="' + round3(c.in) + '"></label>' +
-        '<label class="insfield"><span>قص لـ</span><input id="iOut" type="number" step="0.1" min="0" value="' + round3(c.out) + '"></label>' : '') +
+        '<label class="insfield"><span>قص لـ</span><input id="iOut" type="number" step="0.1" min="0" value="' + round3(c.out) + '"></label>') +
       '</div>';
+
     if (c.kind === 'text') {
-      html += '<div class="insgroup"><b>النص</b>' +
-        '<textarea id="iText" rows="3" placeholder="اكتب النص">' + esc(c.text || '') + '</textarea>' +
-        '<label class="insfield"><span>حجم الخط</span><input id="iSize" type="range" min="2" max="18" step="1" value="' + Math.round((c.size || 0.07) * 100) + '"></label>' +
+      h += '<div class="insgroup"><b>النص</b>' +
+        '<textarea id="iText" rows="2" placeholder="اكتب النص">' + esc(c.text || '') + '</textarea>' +
+        rng('iSize', 'حجم', 2, 20, 1, Math.round((c.size || 0.07) * 100), '%') +
         '<label class="insfield"><span>اللون</span><input id="iColor" type="color" value="' + (c.color || '#ffffff') + '"></label>' +
         '</div>';
     }
-    html += '<div class="insacts">' +
-      '<button class="mini" id="iSplit">تقسيم</button>' +
-      '<button class="mini" id="iDup">نسخة</button>' +
-      '<button class="mini danger" id="iDel">حذف</button>' +
-      '</div>';
-    D.insBody.innerHTML = html;
-    const commit = (fn, live) => {
-      if (!live) pushUndo();
-      fn();
-      renderLanes(); D.trackarea.style.width = tlWidth() + 'px'; D.tDur.textContent = fmt(dur());
-      if (!live) { renderInspector(); queueSave(); }
-      drawPreview();
-    };
-    const bindNum = (id, setter) => {
-      const inp = $('#' + id);
-      if (!inp) return;
-      inp.addEventListener('change', () => {
-        const v = parseFloat(inp.value);
-        if (!isFinite(v)) return;
-        commit(() => setter(v));
+    if (c.kind === 'sticker') {
+      h += '<div class="insgroup"><b>استيكر</b><div class="stickgrid">' +
+        STICKERS.map((e) => '<button class="stick' + (e === c.emoji ? ' on' : '') + '" data-emoji="' + e + '">' + e + '</button>').join('') + '</div>' +
+        rng('iSize', 'حجم', 4, 60, 1, Math.round((c.size || 0.18) * 100), '%') + '</div>';
+    }
+    if (isGraphic) {
+      h += '<div class="insgroup"><b>حركة النص</b>' + sel('iAnim', ANIMS, c.anim && c.anim.type) +
+        rng('iAnimDur', 'مدة الحركة', 0.1, 3, 0.1, (c.anim && c.anim.dur) || 0.6, 'ث') + '</div>';
+    }
+    if (isVisual) {
+      h += '<div class="insgroup"><b>الترانزيشن (دخول)</b>' + sel('iTrans', TRANS, c.trans && c.trans.type) +
+        rng('iTransDur', 'مدة', 0.1, 2, 0.1, (c.trans && c.trans.dur) || 0.5, 'ث') + '</div>';
+      h += '<div class="insgroup"><b>الشكل</b>' +
+        rng('iScale', 'تكبير', 10, 300, 1, Math.round((c.scale || 1) * 100), '%') +
+        rng('iRot', 'دوران', -180, 180, 1, Math.round(c.rot || 0), '°') +
+        rng('iOp', 'شفافية', 0, 100, 1, Math.round((c.opacity == null ? 1 : c.opacity) * 100), '%') +
+        '<label class="insfield"><span>بلند</span>' + sel('iBlend', BLENDS, c.blend || 'normal') + '</label>' +
+        '</div>';
+      h += '<div class="insgroup"><b>قص الإطار</b>' +
+        rng('iCropL', 'شمال', 0, 45, 1, Math.round((c.crop ? c.crop.x : 0) * 100), '%') +
+        rng('iCropT', 'فوق', 0, 45, 1, Math.round((c.crop ? c.crop.y : 0) * 100), '%') +
+        rng('iCropW', 'عرض', 30, 100, 1, Math.round((c.crop ? c.crop.w : 1) * 100), '%') +
+        rng('iCropH', 'طول', 30, 100, 1, Math.round((c.crop ? c.crop.h : 1) * 100), '%') +
+        '</div>';
+      h += '<div class="insgroup"><b>ألوان</b>' +
+        rng('iBr', 'سطوع', 20, 200, 1, (c.filter && c.filter.b) || 100, '%') +
+        rng('iCo', 'تباين', 20, 200, 1, (c.filter && c.filter.c) || 100, '%') +
+        rng('iSa', 'تشبع', 0, 300, 1, (c.filter && c.filter.s) || 100, '%') +
+        rng('iHu', 'حرارة', -180, 180, 1, (c.filter && c.filter.h) || 0, '°') +
+        rng('iSe', 'سبيا', 0, 100, 1, (c.filter && c.filter.sep) || 0, '%') +
+        rng('iBl', 'بلور', 0, 20, 1, (c.filter && c.filter.blur) || 0, 'px') +
+        '</div>';
+      h += '<div class="insgroup"><b>كروما كي</b>' +
+        '<label class="insfield"><span>تشغيل</span><input id="iKeyOn" type="checkbox"' + (c.key && c.key.on ? ' checked' : '') + '></label>' +
+        '<label class="insfield"><span>اللون</span><input id="iKeyColor" type="color" value="' + ((c.key && c.key.color) || '#00ff00') + '"></label>' +
+        rng('iKeyTol', 'حساسية', 5, 60, 1, (c.key && c.key.tol) || 40, '') +
+        '</div>';
+    }
+    if (!isGraphic) {
+      h += '<div class="insgroup"><b>السرعة</b>' +
+        rng('iSpeed', 'سرعة', 25, 400, 5, Math.round((c.speed || 1) * 100), '%') + '</div>';
+    }
+    if (isVisual) {
+      h += '<div class="insgroup"><b>كي فريمز</b><div class="kfrow">' +
+        [['x', 'مكان أفقي'], ['y', 'مكان رأسي'], ['sc', 'تكبير'], ['rot', 'دوران'], ['op', 'شفافية']].map((pr) => {
+          const k = pr[0], lbl = pr[1];
+          const n = (c.kf && c.kf[k] ? c.kf[k].length : 0);
+          return '<button class="kfbtn" data-kf="' + k + '">◆ ' + lbl + (n ? ' ' + n : '') + '</button>';
+        }).join('') +
+        '</div><div class="kfrow"><button class="mini" id="iKfClear">مسح الكل</button><span class="kfhint">حط المؤشر و دوس ◆ عشان تسجّل القيمة في اللحظة دي</span></div></div>';
+    }
+    h += '<div class="insgroup"><b>استيكر</b><div class="stickgrid">' +
+      STICKERS.map((e) => '<button class="stick' + (c.kind === 'sticker' && e === c.emoji ? ' on' : '') + '" data-emoji="' + e + '">' + e + '</button>').join('') + '</div></div>';
+    h += '<div class="insacts"><button class="mini" id="iSplit">تقسيم</button><button class="mini" id="iDup">نسخة</button><button class="mini danger" id="iDel">حذف</button></div>';
+    D.insBody.innerHTML = h;
+
+    const paint = () => { renderLanes(); D.trackarea.style.width = tlWidth() + 'px'; D.tDur.textContent = fmt(dur()); drawPreview(); };
+    const commit = (fn) => { pushUndo(); fn(); paint(); renderInspector(); queueSave(); };
+    const live = (fn) => { fn(); paint(); };
+    const onR = (id, fn, unit) => {
+      const el2 = $('#' + id); if (!el2) return;
+      const vEl = $('#' + id + 'v');
+      el2.addEventListener('input', () => {
+        const v = parseFloat(el2.value);
+        if (vEl) vEl.textContent = v + (unit || '');
+        live(() => fn(v));
       });
+      el2.addEventListener('change', () => { pushUndo(); queueSave(); renderInspector(); });
     };
-    bindNum('iStart', (v) => { c.start = round3(Math.max(0, v)); });
-    bindNum('iDur', (v) => {
+    const onSel2 = (id, fn) => {
+      const el2 = $('#' + id); if (!el2) return;
+      el2.addEventListener('change', () => commit(() => fn(el2.value)));
+    };
+    const onNum = (id, fn) => {
+      const el2 = $('#' + id); if (!el2) return;
+      el2.addEventListener('change', () => { const v = parseFloat(el2.value); if (isFinite(v)) commit(() => fn(v)); });
+    };
+    onNum('iStart', (v) => { c.start = round3(Math.max(0, v)); });
+    onNum('iDur', (v) => {
       const nd = Math.max(MIN_CLIP, v);
-      if (c.kind === 'text') c.out = round3(nd);
-      else {
-        const a2 = asset(c.assetId);
-        c.out = round3(Math.min(c.in + nd, a2 ? a2.dur : c.in + nd));
-      }
+      if (isGraphic) c.out = round3(nd);
+      else { const a2 = asset(c.assetId); c.out = round3(Math.min(c.in + nd * (c.speed || 1), a2 ? a2.dur : c.in + nd)); }
     });
-    bindNum('iIn', (v) => { c.in = round3(clamp(v, 0, c.out - MIN_CLIP)); });
-    bindNum('iOut', (v) => {
-      const a2 = asset(c.assetId);
-      c.out = round3(clamp(v, c.in + MIN_CLIP, a2 ? a2.dur : v));
-    });
-    const txt = $('#iText');
-    if (txt) txt.addEventListener('input', () => commit(() => { c.text = txt.value; }, true));
-    const sz = $('#iSize');
-    if (sz) sz.addEventListener('input', () => commit(() => { c.size = parseInt(sz.value, 10) / 100; }, true));
-    const col = $('#iColor');
-    if (col) col.addEventListener('input', () => commit(() => { c.color = col.value; }, true));
+    onNum('iIn', (v) => { c.in = round3(clamp(v, 0, c.out - MIN_CLIP)); });
+    onNum('iOut', (v) => { const a2 = asset(c.assetId); c.out = round3(clamp(v, c.in + MIN_CLIP, a2 ? a2.dur : v)); });
+    const tx = $('#iText'); if (tx) tx.addEventListener('input', () => live(() => { c.text = tx.value; }));
+    onR('iSize', (v) => { c.size = v / 100; }, '%');
+    const col = $('#iColor'); if (col) col.addEventListener('input', () => live(() => { c.color = col.value; }));
+    onSel2('iAnim', (v) => { c.anim = Object.assign({ dur: 0.6 }, c.anim, { type: v }); });
+    onR('iAnimDur', (v) => { c.anim = Object.assign({ type: 'fade' }, c.anim, { dur: v }); }, 'ث');
+    onSel2('iTrans', (v) => { c.trans = Object.assign({ dur: 0.5 }, c.trans, { type: v }); });
+    onR('iTransDur', (v) => { c.trans = Object.assign({ type: 'fade' }, c.trans, { dur: v }); }, 'ث');
+    onR('iScale', (v) => { c.scale = v / 100; }, '%');
+    onR('iRot', (v) => { c.rot = v; }, '°');
+    onR('iOp', (v) => { c.opacity = v / 100; }, '%');
+    onSel2('iBlend', (v) => { c.blend = v; });
+    const cropSet = () => {
+      const g = (id, d) => { const e2 = $('#' + id); return e2 ? (parseFloat(e2.value) || d) : d; };
+      const x = g('iCropL', 0) / 100, y = g('iCropT', 0) / 100;
+      c.crop = { x: x, y: y, w: Math.min(g('iCropW', 100) / 100, 1 - x), h: Math.min(g('iCropH', 100) / 100, 1 - y) };
+    };
+    ['iCropL', 'iCropT', 'iCropW', 'iCropH'].forEach((id) => onR(id, cropSet, '%'));
+    const fset = () => {
+      const g = (id, d) => { const e2 = $('#' + id); return e2 ? (parseFloat(e2.value) || 0) : d; };
+      c.filter = { b: g('iBr', 100), c: g('iCo', 100), s: g('iSa', 100), h: g('iHu', 0), sep: g('iSe', 0), blur: g('iBl', 0) };
+    };
+    ['iBr', 'iCo', 'iSa', 'iHu', 'iSe', 'iBl'].forEach((id) => onR(id, fset, ''));
+    const kon = $('#iKeyOn');
+    if (kon) kon.addEventListener('change', () => commit(() => { c.key = Object.assign({ color: '#00ff00', tol: 40 }, c.key, { on: kon.checked }); }));
+    const kc = $('#iKeyColor');
+    if (kc) kc.addEventListener('input', () => live(() => { c.key = Object.assign({ on: true, tol: 40 }, c.key, { color: kc.value }); }));
+    onR('iKeyTol', (v) => { c.key = Object.assign({ on: true, color: '#00ff00' }, c.key, { tol: v }); }, '');
+    onR('iSpeed', (v) => { c.speed = v / 100; }, '%');
+    $$('.kfbtn', D.insBody).forEach((b) => b.addEventListener('click', () => {
+      const k = b.dataset.kf;
+      pushUndo();
+      const local = clamp(S.playhead - c.start, 0, clipDur(c));
+      let v = 0;
+      if (k === 'sc') v = c.scale || 1; else if (k === 'rot') v = c.rot || 0;
+      else if (k === 'op') v = (c.opacity == null ? 1 : c.opacity);
+      c.kf = c.kf || {};
+      const arr = c.kf[k] || [];
+      const at = arr.findIndex((x) => Math.abs(x.t - local) < 0.04);
+      if (at >= 0) arr[at].v = v; else arr.push({ t: round3(local), v: v });
+      arr.sort((p1, p2) => p1.t - p2.t);
+      c.kf[k] = arr;
+      paint(); renderInspector(); queueSave();
+      toast('كي فريم اتسجل');
+    }));
+    const kcl = $('#iKfClear');
+    if (kcl) kcl.addEventListener('click', () => commit(() => { c.kf = {}; }));
+    bindStickers();
     $('#iSplit').addEventListener('click', splitAtPlayhead);
     $('#iDup').addEventListener('click', duplicateSelected);
     $('#iDel').addEventListener('click', deleteSelected);
+  }
+  function bindStickers() {
+    $$('.stick', D.insBody).forEach((b) => b.addEventListener('click', () => {
+      const cur = selected();
+      if (cur && cur.clip.kind === 'sticker') { pushUndo(); cur.clip.emoji = b.dataset.emoji; renderLanes(); renderInspector(); drawPreview(); queueSave(); }
+      else addStickerClip(b.dataset.emoji);
+    }));
+  }
+  function addStickerClip(emoji) {
+    const tr = S.proj.tracks.find((t) => t.kind === 'text');
+    if (!tr) return;
+    const c = addClip(tr, { kind: 'sticker', emoji: emoji, start: round3(S.playhead), in: 0, out: 4, size: 0.18 });
+    if (c) { selectClip(tr.id, c.id); renderInspector(); }
   }
   function renderInspectorLive() {
     const sel = selected();
