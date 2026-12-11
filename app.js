@@ -11,7 +11,7 @@ recBadge: $('#recBadge'), recTime: $('#recTime'), chip: $('#chip'),
 vumBars: $$('#vum .bar'),
 ruler: $('#ruler'), thumbs: $('#thumbs'), aud: $('#aud'), audCanvas: $('#audCanvas'),
 playhead: $('#playhead'), zoom: $('#zoom'),
-recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), gridBtn: $('#gridBtn'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
+recBtn: $('#recBtn'), stopBtn: $('#stopBtn'), playBtn: $('#playBtn'), pauseBtn: $('#pauseBtn'), usageTxt: $('#usageTxt'), gridBtn: $('#gridBtn'), shotBtn: $('#shotBtn'), gridOv: $('#gridOv'), spdSel: $('#spdSel'), nameTpl: $('#nameTpl'), recovDlg: $('#recovDlg'), recovInfo: $('#recovInfo'), recovYes: $('#recovYes'), recovNo: $('#recovNo'),
 tcode: $('#tcode'), upload: $('#upload'),
 takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
@@ -694,9 +694,11 @@ if (S.recording) return;
 if (!S.camStream && !S.micStream) await openDevices();
 const needCam = S.mode !== 'audio' && S.mode !== 'screen';
 const needMic = S.mode !== 'video';
+if ((needCam && !S.camStream) || (needMic && !S.micStream)) { try { await openDevices(); } catch (e) {} }
 if (needCam && !S.camStream) return toast('مفيش كاميرا. اختار كاميرا من القائمة.');
 if (needMic && !S.micStream) return toast('مفيش مايك. اختار مايك من القائمة.');
 if (S.mode === 'screen' && !S.screenStream) { const ok = await pickScreen(); if (!ok) return; }
+if (S.format === 'mp4' && !(window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('video/mp4;codecs=avc1'))) toast('المتصفح ده مش بيدعم تسجيل MP4، فهسجل WebM. تقدر تغيّر من الإعدادات.', 7000);
 S.chunks = { video: [], audio: [] };
 S.recorders = [];
 S.livePixels = [];
@@ -852,6 +854,29 @@ if (q && u / q > 0.85) toast('المساحة على الجهاز قربت تخل
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.recording && !S.paused) lockWake(); });
 window.addEventListener('beforeunload', (ev) => { if (S.recording) { ev.preventDefault(); ev.returnValue = 'فيه تسجيل شغال. لو قفلت أو عملت ريفريش هتخسره.'; return ev.returnValue; } });
+/* ---------- لقطة شاشة من المعاينة ---------- */
+function takeShot() {
+if (S.recording) return toast('مش هينفع أاخد لقطة و أنا بسجل. وقّف التسجيل الأول.', 4000);
+let src = null, w = 0, h = 0;
+try {
+if (S.screenStream && COMP.cv && COMP.cv.width) { src = COMP.cv; w = COMP.cv.width; h = COMP.cv.height; }
+else { const v = document.getElementById('cam'); if (v && v.videoWidth) { src = v; w = v.videoWidth; h = v.videoHeight; } }
+} catch (e) {}
+if (!src) return toast('مفيش صورة أاخدها دلوقتي. شغّل الكاميرا أو الشاشة الأول.', 5000);
+const cv = document.createElement('canvas');
+cv.width = w; cv.height = h;
+try { cv.getContext('2d').drawImage(src, 0, 0, w, h); } catch (e) { return toast('مش قادر أاخد اللقطة.'); }
+cv.toBlob(async (blob) => {
+if (!blob) return toast('مش قادر أاخد اللقطة.');
+const im = { id: 'i' + Date.now().toString(36), kind: 'image', name: 'لقطة-' + stampName(new Date()), blob, mime: 'image/png', size: blob.size, createdAt: Date.now(), folderId: openFolderId || null };
+S.images.push(im);
+await persist(im);
+saveImageToDisk(im).catch(() => {});
+updateUsage();
+try { renderFolderPage(); renderFolders(); } catch (e) {}
+toast('اللقطة اتحفظت في الملفات (' + Math.round(blob.size / 1024) + ' كيلو).', 5000);
+}, 'image/png');
+}
 function renderVideoRow(t) {
 const row = document.getElementById('thumbs');
 if (!row) return;
@@ -1235,6 +1260,7 @@ await openDevices();
 }));
 el.recBtn.addEventListener('click', () => S.recording ? stopRecording() : beginRecording());
 if (el.pauseBtn) el.pauseBtn.addEventListener('click', togglePause);
+if (el.shotBtn) el.shotBtn.addEventListener('click', takeShot);
 if (el.gridBtn) el.gridBtn.addEventListener('click', () => {
 const on = !el.gridOv.classList.contains('show');
 el.gridOv.classList.toggle('show', on);
@@ -1356,6 +1382,7 @@ if (el.cntSel) el.cntSel.value = String(S.countdown || 0);
 if (el.waySel2) el.waySel2.value = S.uploadWay || 'public';
 el.setDlg.hidden = false;
 });
+if (el.cntSel) el.cntSel.addEventListener('change', () => { S.countdown = Number(el.cntSel.value) || 0; try { localStorage.setItem('countdown', String(S.countdown)); } catch (e) {} });
 if (el.setSave) el.setSave.addEventListener('click', () => {
 S.format = el.fmtSel ? el.fmtSel.value : 'webm';
 S.countdown = el.cntSel ? Number(el.cntSel.value) : 0;
@@ -2080,6 +2107,7 @@ if (S.mode === 'screen' && !S.screenStream) {
 const ok = await pickScreen();
 if (!ok) return;
 }
+if (el.cntSel) S.countdown = Number(el.cntSel.value) || 0;
 const n = Number(S.countdown || 0);
 if (!n) return startRecording();
 const cd = el.countdown;
