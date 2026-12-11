@@ -314,3 +314,12 @@ input{font-family:inherit}
 .kfbtn:hover{color:var(--mint);border-color:rgba(61,220,151,.45)}
 .kfhint{font-size:10px;color:var(--dim2);line-height:1.5}
 .clip.k-sticker{background:linear-gradient(180deg,#3d3352,#2f2740)}
+
+/* ============ batch C ============ */
+#voBtn.rec{background:rgba(255,77,79,.18);border-color:rgba(255,77,79,.5);color:#ff8486}
+#duckBtn.on{background:rgba(74,144,226,.18);border-color:rgba(74,144,226,.5);color:#9cc4f5}
+.clip canvas.wavecv{position:absolute;left:0;bottom:2px;pointer-events:none;opacity:.9}
+.expbar{height:8px;border-radius:999px;background:var(--panel3);border:1px solid var(--line);overflow:hidden}
+.expbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc97,#12a866);transition:width .2s}
+.expnote{font-size:11.5px;color:var(--dim);text-align:center;line-height:1.6}
+#scope{width:100%;height:52px;border-radius:var(--r8);border:1px solid var(--line);background:#14161b;display:block}
