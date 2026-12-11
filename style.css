@@ -307,6 +307,7 @@ dialog.man{width:min(620px,94vw)}
 .stage.screen-mode .compcv{display:block}
 .stage.screen-mode video#cam{display:none}
 .pipbox{position:absolute;display:none;z-index:5;border-radius:14px;box-shadow:0 8px 22px rgba(0,0,0,.45);cursor:grab;touch-action:none;transition:left .28s ease,top .28s ease,width .28s ease,height .28s ease}
+.pipbox.anim{transition:none}
 .pipbox.show{display:block}
 .pipbox.dragging{cursor:grabbing;transition:none}
 .pipdrag{position:absolute;inset:0;border-radius:14px}
