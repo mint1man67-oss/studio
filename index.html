@@ -243,6 +243,13 @@ body.audio-mode .ruler{font-size:11px;padding-bottom:7px}
   body.audio-mode .timeline{padding:8px 8px 10px}
   .cutbtn{font-size:10px;padding:4px 8px}
 }
+
+.linkbody{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.linkbody .linkrow{background:#0d1117;border:1px solid #2a3444;border-radius:10px;padding:9px 10px}
+.linkbody .linkrow a{font-size:11px;word-break:break-all;overflow-wrap:anywhere;white-space:normal;display:block;line-height:1.45}
+.linkbody .linkrow .lk{display:block;font-size:10px;color:var(--dim);margin-bottom:3px}
+dialog#setDlg .srv,#setDlg .srv{border:0;padding:0;background:none;margin-top:6px}
+dialog#linkDlg{width:min(540px,94vw)}
 </style>
 </head>
 <body>
@@ -327,18 +334,6 @@ body.audio-mode .ruler{font-size:11px;padding-bottom:7px}
         <div class="empty">لسه مفيش تسجيلات.<br>دوس الزرار الأحمر و ابدأ.</div>
       </div>
     </div>
-    <div class="panel srv">
-      <div class="srvrow"><b>الرفع</b><span id="srvTxt" dir="rtl">موقع رفع عام مؤقت</span></div>
-      <div class="srvbar"><i id="srvBar"></i></div>
-      <div class="srvrow" style="margin-top:8px;gap:8px">
-        <select id="waySel" class="waysel">
-          <option value="public">موقع رفع عام (مؤقت)</option>
-          <option value="github">ريبو GitHub خاص</option>
-        </select>
-        <button class="linkbtn" id="ghOpen" type="button">إعدادات</button>
-      </div>
-      <div id="links" class="links"></div>
-    </div>
     <div class="panel dev">
       <label>الكاميرا</label>
       <div class="sel"><select id="camSel"></select></div>
@@ -391,6 +386,8 @@ body.audio-mode .ruler{font-size:11px;padding-bottom:7px}
       <option value="public">موقع رفع عام (مؤقت)</option>
       <option value="github">ريبو GitHub خاص</option>
     </select></div>
+    <div class="srvrow"><span id="srvTxt" dir="rtl">موقع رفع عام مؤقت</span></div>
+    <div class="srvbar"><i id="srvBar"></i></div>
     <div id="ghFields">
       <label>توكن GitHub</label>
       <input id="ghToken" type="password" dir="ltr" autocomplete="off" placeholder="ghp_...">
@@ -398,10 +395,17 @@ body.audio-mode .ruler{font-size:11px;padding-bottom:7px}
       <input id="ghRepo" type="text" dir="ltr" autocomplete="off" placeholder="owner/repo">
       <div class="ghrow"><button type="button" class="ghbtn" id="ghTest">جرّب</button><span id="ghMsg"></span></div>
     </div>
+    <div id="links" class="links"></div>
   </div>
   <div class="ghrow"><button type="button" class="ghbtn primary" id="setSave">تم</button></div>
 </dialog>
 <div class="countdown" id="countdown"></div>
+<dialog id="linkDlg">
+  <h3>اترفع</h3>
+  <div id="linkBody" class="linkbody"></div>
+  <div class="warnline">أي حد عنده اللينك يقدر يفتح الملف.</div>
+  <div class="ghrow"><button type="button" class="ghbtn primary" id="linkClose">تم</button></div>
+</dialog>
 <div id="menu" class="menu"></div>
 <div id="toast"></div>
 <script>/* استوديو: تسجيل فيديو و صوت (منفصلين أو مع بعض) مع موجات و مشغل */
@@ -427,7 +431,7 @@ const el = {
   toast: $('#toast'),
   ghDlg: $('#ghDlg'), ghToken: $('#ghToken'), ghRepo: $('#ghRepo'), ghMsg: $('#ghMsg'),
   fsBtn: $('#fsBtn'), silence: $('#silence'), trkVideo: $('[data-trk="video"]'), trkAudio: $('[data-trk="audio"]'), trimov: $('#trimov'), dimA: $('#dimA'), dimB: $('#dimB'), tsel: $('#tsel'), trimInfo: $('#trimInfo'), menu: $('#menu'),
-  setBtn: $('#setBtn'), setDlg: $('#setDlg'), setSave: $('#setSave'), fmtSel: $('#fmtSel'), cntSel: $('#cntSel'), waySel2: $('#waySel2'), cutBtn: $('#cutBtn'), zIn: $('#zIn'), zOut: $('#zOut'), countdown: $('#countdown'),
+  setBtn: $('#setBtn'), linkDlg: $('#linkDlg'), linkBody: $('#linkBody'), linkClose: $('#linkClose'), setDlg: $('#setDlg'), setSave: $('#setSave'), fmtSel: $('#fmtSel'), cntSel: $('#cntSel'), waySel2: $('#waySel2'), cutBtn: $('#cutBtn'), zIn: $('#zIn'), zOut: $('#zOut'), countdown: $('#countdown'),
   ghSave: $('#ghSave'), links: $('#links'), waySel: $('#waySel'), qualSel: $('#qualSel'), qinfo: $('#qinfo'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
 };
 
@@ -816,7 +820,7 @@ function drawTakeWave() {
   if (!S.peaks || !S.peaks.peaks || !S.peaks.peaks.length) {
     ctx.fillStyle = '#3a4553'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('مفيش صوت في التيك ده', w / 2, mid + 4);
-    if (S.micStream) setTimeout(() => toast('التيك ده مفيهوش مسار صوت.', 5000), 0);
+
     return;
   }
   const { peaks, length, sampleRate } = S.peaks;
@@ -968,7 +972,8 @@ function renderTakesInner() {
   }
   el.takesList.innerHTML = S.takes.map(t => {
     const sel = t.id === S.selectedId ? ' sel' : '';
-    const kind = t.mode === 'audio' ? 'صوت' : (t.mode === 'both' ? 'فيديو + صوت (مسارين)' : 'فيديو + صوت');
+    const hasA = !!(t.audioBlob || (t.videoBlob && t.videoBlob.size > 0 && !t.silent && t.mode !== 'video'));
+    const kind = t.mode === 'audio' ? 'صوت' : (t.audioBlob ? (t.mode === 'both' ? 'فيديو + صوت (مسارين)' : 'فيديو + صوت') : 'فيديو');
     return `<div class="take${sel}" data-id="${t.id}">
       <div class="thumb">${t.mode === 'audio'
         ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>'
@@ -1071,6 +1076,7 @@ function bind() {
     el.waySel.addEventListener('change', () => { S.uploadWay = el.waySel.value; localStorage.setItem('upload_way', S.uploadWay); ghUI(); });
   }
   // نقل لوحة الأجهزة جوه الإعدادات
+  if (el.linkClose) el.linkClose.addEventListener('click', () => el.linkDlg.close());
   const devPanel = document.querySelector('.panel.dev');
   const devSlot = document.getElementById('devSlot');
   if (devPanel && devSlot) { devPanel.classList.remove('panel'); devPanel.classList.add('devmoved'); devSlot.appendChild(devPanel); }
@@ -1134,7 +1140,7 @@ function bind() {
   el.aud.addEventListener('pointerup', () => { scrubbing = false; });
   el.upload.addEventListener('click', () => startUpload());
   el.ghSave.addEventListener('click', saveGh);
-  el.ghOpen.addEventListener('click', openGh);
+  if (el.ghOpen) el.ghOpen.addEventListener('click', openGh);
   el.ghClose.addEventListener('click', () => el.ghDlg.close());
   el.ghTest.addEventListener('click', testGh);
   window.addEventListener('pagehide', stopPlayback);
@@ -1211,12 +1217,12 @@ function ghUI() {
   if (ghReady()) {
     el.srvTxt.textContent = GH.repo;
     el.srvTxt.dir = 'ltr';
-    el.ghOpen.textContent = 'إعدادات';
+    if (el.ghOpen) el.ghOpen.textContent = 'إعدادات';
     el.upload.classList.remove('soon');
   } else {
     el.srvTxt.textContent = 'مش متوصل';
     el.srvTxt.dir = 'rtl';
-    el.ghOpen.textContent = 'اربطه';
+    if (el.ghOpen) el.ghOpen.textContent = 'اربطه';
     el.upload.classList.add('soon');
   }
 }
@@ -1281,8 +1287,9 @@ async function sha256Hex(buf) {
 }
 
 function setProgress(p, label) {
-  el.srvBar.style.width = Math.round(p * 100) + '%';
-  if (label) el.srvTxt.textContent = label;
+  if (el.srvBar) el.srvBar.style.width = Math.round(p * 100) + '%';
+  if (label && el.srvTxt) el.srvTxt.textContent = label;
+  if (ghState.busy && p > 0 && p < 1 && label && /٪/.test(label)) el.upload.textContent = label;
 }
 
 async function uploadBlob(blob, dir, baseName, label, onStep) {
@@ -1758,13 +1765,19 @@ function copyText(t) {
 }
 
 function showLinks(list) {
-  if (!el.links) return;
-  el.links.innerHTML = list.map((l) =>
-    '<div class="linkrow"><a href="' + l.url + '" target="_blank" rel="noreferrer">' + l.label + ': ' + l.url + '</a>' +
+  const html = list.map((l) =>
+    '<div class="linkrow"><span class="lk">' + l.label + '</span>' +
+    '<a href="' + l.url + '" target="_blank" rel="noreferrer">' + l.url + '</a>' +
     '<button data-copy="' + l.url + '">انسخ</button></div>'
-  ).join('') + '<div class="warnline">أي حد عنده اللينك يقدر يفتح الملف. الموقع بيمسح الملفات بعد ساعة تقريباً، فاسحبه بسرعة.</div>';
-  el.links.classList.add('show');
+  ).join('');
+  if (el.linkBody) el.linkBody.innerHTML = html;
+  if (el.linkDlg && !el.linkDlg.open) el.linkDlg.showModal();
+  if (el.links) { el.links.innerHTML = html; el.links.classList.add('show'); }
 }
+if (el.linkBody) el.linkBody.addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-copy]');
+  if (b) copyText(b.dataset.copy);
+});
 if (el.links) el.links.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-copy]');
   if (b) copyText(b.dataset.copy);
