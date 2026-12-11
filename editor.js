@@ -46,7 +46,10 @@
     tlScroll: $('#tlScroll'), headcol: $('#headcol'), trackarea: $('#trackarea'),
     ruler: $('#ruler'), lanes: $('#lanes'), playhead: $('#playhead'), snapline: $('#snapline'),
     projModal: $('#projModal'), projList: $('#projList'), projNew: $('#projNew'), projClose: $('#projClose'),
-    toast: $('#toast')
+    toast: $('#toast'),
+    voBtn: $('#voBtn'), duckBtn: $('#duckBtn'), expOpen: $('#expOpen'),
+    expModal: $('#expModal'), expRes: $('#expRes'), expBar: $('#expBar'), expTxt: $('#expTxt'),
+    expBtn: $('#expBtn'), expClose: $('#expClose'), expRatio: $('#expRatio')
   };
 
   // ============================================================ storage (IndexedDB)
@@ -511,6 +514,7 @@
       const tid = node.dataset.tid, cid = node.dataset.cid;
       node.addEventListener('pointerdown', (e) => startClipDrag(e, tid, cid, node));
     });
+    drawWaves();
   }
   function clipHtml(t, c) {
     const w = Math.max(6, clipDur(c) * S.px);
@@ -984,6 +988,7 @@
       });
     });
     D.emptyHint.style.display = dur() > 0 ? 'none' : 'flex';
+    if (D.expRatio) D.expRatio.textContent = S.proj.ratio;
   }
 
   // ============================================================ playback
@@ -1012,6 +1017,7 @@
       const el = rec.el;
       const want = clip.in + (S.playhead - clip.start);
       if (Math.abs(el.currentTime - want) > 0.32) { try { el.currentTime = want; } catch (e) {} }
+      try { el.volume = clipGain(clip); } catch (e) {}
       if (el.paused) { const p = el.play(); if (p && p.catch) p.catch(() => {}); }
     });
   }
@@ -1109,6 +1115,14 @@
         STICKERS.map((e) => '<button class="stick' + (e === c.emoji ? ' on' : '') + '" data-emoji="' + e + '">' + e + '</button>').join('') + '</div>' +
         rng('iSize', 'حجم', 4, 60, 1, Math.round((c.size || 0.18) * 100), '%') + '</div>';
     }
+    if (c.kind === 'audio' || c.kind === 'video') {
+      h += '<div class="insgroup"><b>الصوت</b>' +
+        rng('iVol', 'فوليوم', 0, 200, 1, Math.round((c.vol == null ? 1 : c.vol) * 100), '%') +
+        rng('iFi', 'فيد إن', 0, 3, 0.1, c.fi || 0, 'ث') +
+        rng('iFo', 'فيد أوت', 0, 3, 0.1, c.fo || 0, 'ث') +
+        '</div>';
+    }
+    if (isVisual) h += '<div class="insgroup"><b>سكوب</b><canvas id="scope" width="220" height="52"></canvas></div>';
     if (isGraphic) {
       h += '<div class="insgroup"><b>حركة النص</b>' + sel('iAnim', ANIMS, c.anim && c.anim.type) +
         rng('iAnimDur', 'مدة الحركة', 0.1, 3, 0.1, (c.anim && c.anim.dur) || 0.6, 'ث') + '</div>';
@@ -1217,6 +1231,9 @@
     if (kc) kc.addEventListener('input', () => live(() => { c.key = Object.assign({ on: true, tol: 40 }, c.key, { color: kc.value }); }));
     onR('iKeyTol', (v) => { c.key = Object.assign({ on: true, color: '#00ff00' }, c.key, { tol: v }); }, '');
     onR('iSpeed', (v) => { c.speed = v / 100; }, '%');
+    onR('iVol', (v) => { c.vol = v / 100; }, '%');
+    onR('iFi', (v) => { c.fi = v; }, 'ث');
+    onR('iFo', (v) => { c.fo = v; }, 'ث');
     $$('.kfbtn', D.insBody).forEach((b) => b.addEventListener('click', () => {
       const k = b.dataset.kf;
       pushUndo();
@@ -1236,6 +1253,7 @@
     const kcl = $('#iKfClear');
     if (kcl) kcl.addEventListener('click', () => commit(() => { c.kf = {}; }));
     bindStickers();
+    drawScope();
     $('#iSplit').addEventListener('click', splitAtPlayhead);
     $('#iDup').addEventListener('click', duplicateSelected);
     $('#iDel').addEventListener('click', deleteSelected);
@@ -1352,6 +1370,16 @@
     D.splitBtn.addEventListener('click', splitAtPlayhead);
     D.delBtn.addEventListener('click', deleteSelected);
     D.addText.addEventListener('click', addTextClip);
+    D.voBtn.addEventListener('click', toggleVoiceover);
+    D.duckBtn.addEventListener('click', () => {
+      S.duck = !S.duck;
+      D.duckBtn.classList.toggle('on', S.duck);
+      toast(S.duck ? 'الدَكنج شغال: الموسيقى بتوطى وقت الكلام' : 'الدَكنج اتقفل');
+    });
+    D.expOpen.addEventListener('click', openExport);
+    D.expClose.addEventListener('click', () => D.expModal.classList.remove('on'));
+    D.expModal.addEventListener('click', (e) => { if (e.target === D.expModal) D.expModal.classList.remove('on'); });
+    D.expBtn.addEventListener('click', startExport);
     D.snapBtn.addEventListener('click', () => {
       S.snap = !S.snap;
       D.snapBtn.classList.toggle('on', S.snap);
@@ -1515,6 +1543,239 @@
       S.studioAssets = buildStudioAssets(takes);
       return S.studioAssets;
     }).catch(() => { S.studioAssets = []; return []; });
+  }
+
+  // ============================================================ batch C: audio + export
+  const PEAKS = new Map();
+  function peaksFor(a) {
+    if (!a || a.kind === 'image') return null;
+    if (PEAKS.has(a.id)) return PEAKS.get(a.id);
+    PEAKS.set(a.id, null);
+    loadAssetBlob(a).then((u) => fetch(u)).then((r) => r.arrayBuffer()).then((buf) => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      const actx = new AC();
+      return actx.decodeAudioData(buf.slice(0)).then((ab) => {
+        const ch = ab.getChannelData(0);
+        const n = 500;
+        const step = Math.max(1, Math.floor(ch.length / n));
+        const out = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          let m = 0;
+          for (let k = 0; k < step; k++) { const v = Math.abs(ch[i * step + k] || 0); if (v > m) m = v; }
+          out[i] = m;
+        }
+        try { actx.close(); } catch (e) {}
+        PEAKS.set(a.id, out);
+        drawWaves();
+        return out;
+      });
+    }).catch(() => {});
+    return null;
+  }
+  function drawWaves() {
+    D.lanes.querySelectorAll('.clip').forEach((node) => {
+      const f = findClip(node.dataset.tid, node.dataset.cid);
+      if (!f) return;
+      const c = f.clip;
+      const a = c.assetId ? asset(c.assetId) : null;
+      if (!a || a.kind === 'image' || c.kind === 'text' || c.kind === 'sticker') return;
+      const pk = PEAKS.get(a.id);
+      if (!pk) { peaksFor(a); return; }
+      let cv2 = node.querySelector('canvas.wavecv');
+      if (!cv2) { cv2 = document.createElement('canvas'); cv2.className = 'wavecv'; node.appendChild(cv2); }
+      const w = Math.max(4, Math.round(clipDur(c) * S.px)), hh = 22;
+      cv2.width = w; cv2.height = hh;
+      cv2.style.width = w + 'px'; cv2.style.height = hh + 'px';
+      const g = cv2.getContext('2d');
+      g.clearRect(0, 0, w, hh);
+      g.fillStyle = 'rgba(61,220,151,.8)';
+      const total = a.dur || 1;
+      for (let x = 0; x < w; x++) {
+        const t0 = c.in + (x / Math.max(1, w)) * (c.out - c.in);
+        const i = clamp(Math.floor((t0 / total) * pk.length), 0, pk.length - 1);
+        const v = pk[i] || 0;
+        const bh = Math.max(1, v * hh);
+        g.fillRect(x, (hh - bh) / 2, 1, bh);
+      }
+    });
+  }
+  function hasVideoAudio() {
+    return activeAt(S.playhead).some((x) => x.clip.kind === 'video');
+  }
+  function clipGain(c) {
+    let v = c.vol == null ? 1 : c.vol;
+    const d = clipDur(c), local = S.playhead - c.start;
+    if (c.fi) v *= clamp(local / c.fi, 0, 1);
+    if (c.fo) v *= clamp((d - local) / c.fo, 0, 1);
+    if (S.duck && c.kind === 'audio' && hasVideoAudio()) v *= 0.28;
+    return clamp(v, 0, 1);
+  }
+  function applyGains() {
+    if (!S.proj) return;
+    activeAt(S.playhead).forEach(({ clip }) => {
+      if (clip.kind !== 'audio' && clip.kind !== 'video') return;
+      const a = asset(clip.assetId);
+      if (!a) return;
+      const rec = S.els.get(a.id);
+      if (rec && rec.el) { try { rec.el.volume = clipGain(clip); } catch (e) {} }
+    });
+  }
+  // ---- voiceover
+  let voRec = null, voChunks = [], voStart = 0;
+  function toggleVoiceover() {
+    if (voRec && voRec.state === 'recording') { voRec.stop(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('المتصفح مش بيدعم المايك', true);
+    navigator.mediaDevices.getUserMedia({ audio: true }).then((stream) => {
+      voChunks = [];
+      const mr = new MediaRecorder(stream);
+      voRec = mr;
+      voStart = S.playhead;
+      mr.ondataavailable = (e) => { if (e.data && e.data.size) voChunks.push(e.data); };
+      mr.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        D.voBtn.classList.remove('rec');
+        const blob = new Blob(voChunks, { type: mr.mimeType || 'audio/webm' });
+        const a = {
+          id: uid('a'), name: 'تعليق صوتي ' + new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          kind: 'audio', dur: 0, w: 0, h: 0, size: blob.size, folderId: null,
+          thumb: '', addedAt: Date.now()
+        };
+        const f = new File([blob], a.name + '.webm', { type: blob.type || 'audio/webm' });
+        probe(f, 'audio').then((info) => {
+          a.dur = round3(info.dur); a.thumb = info.thumb;
+          return put('assets', a).then(() => put('blobs', { id: a.id, blob: blob }));
+        }).then(() => {
+          S.assets.push(a);
+          renderAssets(); renderFolders();
+          addAssetToTimelineAt(a.id, voStart);
+          toast('التعليق الصوتي اتضاف');
+        });
+      };
+      mr.start();
+      D.voBtn.classList.add('rec');
+      toast('بيسجل تعليق… دوس تاني عشان تقف');
+    }).catch(() => toast('مش قادر أوصل للمايك — اسمح للمتصفح', true));
+  }
+  function addAssetToTimelineAt(assetId, at) {
+    const a = asset(assetId);
+    if (!a) return;
+    const tr = S.proj.tracks.find((t) => t.kind === 'audio') || S.proj.tracks[0];
+    addClip(tr, { kind: a.kind, assetId: a.id, start: round3(at || 0), in: 0, out: a.dur || 3 });
+  }
+  // ---- scopes (histogram)
+  function drawScope() {
+    const cv2 = $('#scope');
+    if (!cv2) return;
+    const g = cv2.getContext('2d');
+    const w = cv2.width, h = cv2.height;
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#14161b'; g.fillRect(0, 0, w, h);
+    let data;
+    try {
+      const tmp = document.createElement('canvas');
+      tmp.width = 160; tmp.height = 90;
+      tmp.getContext('2d').drawImage(D.cv, 0, 0, 160, 90);
+      data = tmp.getContext('2d').getImageData(0, 0, 160, 90).data;
+    } catch (e) { return; }
+    const hist = new Array(32).fill(0);
+    for (let i = 0; i < data.length; i += 4) {
+      const l = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114);
+      hist[Math.min(31, Math.floor(l / 8))]++;
+    }
+    const mx = Math.max.apply(null, hist) || 1;
+    g.fillStyle = 'rgba(61,220,151,.75)';
+    for (let i = 0; i < 32; i++) {
+      const bh = (hist[i] / mx) * (h - 6);
+      g.fillRect(i * (w / 32), h - bh, (w / 32) - 1, bh);
+    }
+  }
+  // ---- export
+  let exporting = false;
+  function openExport() {
+    if (!S.proj || dur() <= 0) return toast('التايم لاين فاضي', true);
+    D.expModal.classList.add('on');
+    D.expBar.style.width = '0%';
+    D.expTxt.textContent = 'جاهز';
+  }
+  function startExport() {
+    if (exporting) return;
+    const target = parseInt($('#expRes').value, 10) || 720;
+    const R = RATIOS[S.proj.ratio];
+    const w = Math.round(target * (R.w / R.h)), h2 = target;
+    const oldW = D.cv.width, oldH = D.cv.height;
+    D.cv.width = w; D.cv.height = h2;
+    fitPreview();
+    exporting = true;
+    D.expBtn.disabled = true;
+    D.expTxt.textContent = 'بيصدّر…';
+    const stream = D.cv.captureStream(30);
+    const tracks = stream.getVideoTracks().slice();
+    let actx = null;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      actx = new AC();
+      const dest = actx.createMediaStreamDestination();
+      S.proj.tracks.forEach((t) => t.clips.forEach((c) => {
+        if (c.kind === 'text' || c.kind === 'sticker') return;
+        const a = asset(c.assetId);
+        if (!a || a.kind === 'image') return;
+        const rec = ensureEl(a);
+        if (!rec || !rec.el || rec.el.__src) return;
+        try {
+          const src = actx.createMediaElementSource(rec.el);
+          const gain = actx.createGain();
+          src.connect(gain);
+          gain.connect(dest);
+          gain.connect(actx.destination);
+          rec.el.__src = src; rec.el.__gain = gain;
+        } catch (e) {}
+      }));
+      dest.stream.getAudioTracks().forEach((t2) => tracks.push(t2));
+    } catch (e) {}
+    let rec2 = null;
+    const types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    const mime = types.find((t2) => window.MediaRecorder && MediaRecorder.isTypeSupported(t2)) || '';
+    try {
+      rec2 = new MediaRecorder(new MediaStream(tracks), mime ? { mimeType: mime, videoBitsPerSecond: Math.round(w * h2 * 0.12) } : undefined);
+    } catch (e) {
+      exporting = false; D.expBtn.disabled = false; D.expTxt.textContent = 'التصدير مش مدعوم';
+      D.cv.width = oldW; D.cv.height = oldH; fitPreview();
+      return toast('المتصفح مش بيدعم التصدير', true);
+    }
+    const chunks = [];
+    rec2.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    rec2.onstop = () => {
+      const blob = new Blob(chunks, { type: 'video/webm' });
+      const u = URL.createObjectURL(blob);
+      const aEl = document.createElement('a');
+      aEl.href = u;
+      aEl.download = (S.proj.name || 'montage') + '-' + target + 'p.webm';
+      document.body.appendChild(aEl);
+      aEl.click();
+      aEl.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 20000);
+      D.expTxt.textContent = 'خلص — الملف نزل (' + bytes(blob.size) + ')';
+      D.expBar.style.width = '100%';
+      D.expBtn.disabled = false;
+      exporting = false;
+      D.cv.width = oldW; D.cv.height = oldH; fitPreview(); drawPreview();
+      if (actx) { try { actx.close(); } catch (e) {} }
+      toast('التصدير خلص');
+    };
+    stop();
+    S.playhead = 0;
+    positionPlayhead();
+    rec2.start(200);
+    play();
+    const watch = setInterval(() => {
+      const d = dur() || 1;
+      D.expBar.style.width = Math.min(100, Math.round((S.playhead / d) * 100)) + '%';
+      D.expTxt.textContent = 'بيصدّر… ' + Math.round((S.playhead / d) * 100) + '%';
+      if (!S.playing || S.playhead >= d - 0.02) {
+        clearInterval(watch);
+        setTimeout(() => { try { if (rec2.state !== 'inactive') rec2.stop(); } catch (e) {} }, 400);
+      }
+    }, 250);
   }
 
   // ============================================================ init
