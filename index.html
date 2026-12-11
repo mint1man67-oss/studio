@@ -320,6 +320,9 @@ table.ftable .acts{display:flex;gap:6px}
 .fcard b{font-size:13px}
 .fcard span{font-size:11px;color:var(--dim)}
 .fileshint{margin-top:16px;color:var(--dim);font-size:12px}
+
+dialog.man{width:min(620px,94vw)}
+.manpre{background:#0d1117;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:11px;line-height:1.55;max-height:46vh;overflow:auto;direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-all;margin:8px 0}
 </style>
 </head>
 <body>
@@ -394,7 +397,7 @@ table.ftable .acts{display:flex;gap:6px}
       <button class="cbtn" id="playBtn" title="شغّل التيك"><span class="tri"></span></button>
       <div class="tcode" id="tcode"><b>0:00</b> / 0:00</div>
       <span class="sp"></span>
-      <button class="upload" id="upload" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#05291a" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg> ارفع على GitHub</button>
+      <button class="upload" id="upload" hidden style="display:none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#05291a" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg> ارفع على GitHub</button>
     </div>
   </div>
 
@@ -500,6 +503,12 @@ table.ftable .acts{display:flex;gap:6px}
     <div id="foldTableWrap" class="ftablewrap"></div>
   </div>
 </section>
+<dialog id="manDlg" class="man">
+  <h3>مانيفست الفولدر</h3>
+  <p class="dimtxt">ده وصف كل عناصر الفولدر.</p>
+  <pre id="manPre" class="manpre"></pre>
+  <div class="ghrow"><button type="button" class="ghbtn" id="manCopy">انسخ</button><button type="button" class="ghbtn primary" id="manDl">نزّل JSON</button></div>
+</dialog>
 <dialog id="pickDlg">
   <h3>ضيف تسجيلات للفولدر</h3>
   <div id="pickList" class="picklist"></div>
@@ -1380,7 +1389,7 @@ const ghState = { busy: false };
 function ghReady() { return !!(GH.token && GH.repo && GH.repo.includes('/')); }
 
 function ghUI() {
-  if (el.upload) el.upload.hidden = !(GH.token && GH.repo);
+  if (el.upload) el.upload.hidden = true;
   if (S.uploadWay !== 'github') {
     if (el.srvTxt) { el.srvTxt.textContent = 'موقع رفع عام مؤقت'; el.srvTxt.dir = 'rtl'; }
     el.upload.classList.remove('soon');
@@ -1920,7 +1929,6 @@ async function startUpload() {
 }
 
 /* ---------- رفع على موقع عام ---------- */
-const PUB = { url: 'https://tmpfiles.org/api/v1/upload', limit: 100 * 1024 * 1024, name: 'tmpfiles.org' };
 
 function copyText(t) {
   const fallback = () => {
@@ -1953,79 +1961,6 @@ if (el.links) el.links.addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-copy]');
   if (b) copyText(b.dataset.copy);
 });
-
-function publicUpload(blob, filename, onProgress) {
-  return new Promise((resolve, reject) => {
-    const fd = new FormData();
-    fd.append('file', new File([blob], filename, { type: blob.type || 'application/octet-stream' }));
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', PUB.url);
-    xhr.timeout = 20 * 60 * 1000;
-    if (xhr.upload && onProgress) xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
-    xhr.onload = () => {
-      try {
-        const j = JSON.parse(xhr.responseText);
-        if (j && j.status === 'success' && j.data && j.data.url) resolve({ url: j.data.url });
-        else reject(new Error('الموقع رفض الملف (HTTP ' + xhr.status + ')'));
-      } catch (e) { reject(new Error('رد مش مفهوم من الموقع (HTTP ' + xhr.status + ')')); }
-    };
-    xhr.onerror = () => reject(new Error('مفيش اتصال بالموقع'));
-    xhr.ontimeout = () => reject(new Error('الرفع خد وقت طويل و اتقطع'));
-    xhr.onabort = () => reject(new Error('اتلغى'));
-    ghState.xhr = xhr;
-    xhr.send(fd);
-  });
-}
-
-async function startUpload() {
-  if (ghState.busy) {
-    ghState.abort = true;
-    if (ghState.xhr) { try { ghState.xhr.abort(); } catch (e) {} }
-    setProgress(0, 'بيوقف…');
-    return;
-  }
-  const take = getSelected();
-  if (!take) return toast('اختار تيك الأول من القائمة.');
-  if (S.recording) return toast('استنى التسجيل يخلص.');
-  if (!take.videoBlob && !take.audioBlob) return toast('التيك ده فاضي.');
-  if (S.uploadWay === 'github') return startUploadGitHub();
-
-  ghState.busy = true; ghState.abort = false;
-  el.upload.classList.add('busy');
-  el.upload.textContent = 'إلغاء الرفع';
-  const base = safeName(take.name);
-  const out = [];
-  try {
-    if (el.links) el.links.classList.remove('show');
-    setProgress(0.02, 'بيجهز الملفات…');
-    const ex = await buildExport(take);
-    const total = (ex.video ? 1 : 0) + (ex.audio ? 1 : 0);
-    let step = 0;
-    const one = async (blob, fname, label) => {
-      if (!blob) return;
-      if (blob.size > PUB.limit) throw new Error('الملف ' + Math.round(blob.size / 1048576) + ' ميجا، و الموقع بياخد لحد 100 ميجا. اقص المقطع أو نزّل الجودة و جرّب.');
-      step++;
-      const from = 0.05 + ((step - 1) / total) * 0.9, to = 0.05 + (step / total) * 0.9;
-      const r = await publicUpload(blob, fname, (p) => setProgress(from + p * (to - from), 'بيرفع ' + label + ' ' + Math.round(p * 100) + '٪'));
-      out.push({ label, url: r.url });
-    };
-    await one(ex.video, base + '-video.webm', 'الفيديو');
-    await one(ex.audio, base + '-audio.wav', 'الصوت');
-    setProgress(1, 'مرفوع');
-    showLinks(out);
-    toast('اترفع. انسخ اللينك و ابعته.', 7000);
-  } catch (e) {
-    setProgress(0, 'فشل الرفع');
-    const msg = String(e.message || e);
-    toast(msg === 'اتلغى' ? 'الرفع اتلغى.' : 'الرفع فشل: ' + msg, 9000);
-  } finally {
-    ghState.busy = false;
-    el.upload.classList.remove('busy');
-    el.upload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#05291a" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg> ارفع';
-    setTimeout(() => { if (!ghState.busy) setProgress(0, S.uploadWay === 'github' && ghReady() ? GH.repo : 'موقع رفع عام مؤقت'); }, 4000);
-  }
-}
-
 
 /* ---------- عد تنازلي ---------- */
 async function beginRecording() {
@@ -2521,6 +2456,16 @@ function buildFolderManifest() {
   };
 }
 
+function showManifest() {
+  const m = buildFolderManifest();
+  if (!m) return;
+  const dlg = document.getElementById('manDlg');
+  const pre = document.getElementById('manPre');
+  const txt = JSON.stringify(m, null, 2);
+  if (pre) pre.textContent = txt;
+  if (dlg && !dlg.open) dlg.showModal();
+}
+
 function saveManifest() {
   const m = buildFolderManifest();
   if (!m) return;
@@ -2553,7 +2498,15 @@ function initFolders() {
     imgInput.addEventListener('change', () => { addImagesToFolder([...imgInput.files]); imgInput.value = ''; });
   }
   const man = document.getElementById('foldManifest');
-  if (man) man.addEventListener('click', saveManifest);
+  if (man) man.addEventListener('click', showManifest);
+  const mc = document.getElementById('manCopy');
+  if (mc) mc.addEventListener('click', () => {
+    const pre = document.getElementById('manPre');
+    copyText(pre ? pre.textContent : '');
+    toast('اتنسخ المانيفست.');
+  });
+  const md = document.getElementById('manDl');
+  if (md) md.addEventListener('click', saveManifest);
 
   const pickOk = document.getElementById('pickOk');
   const pickCancel = document.getElementById('pickCancel');
@@ -2619,10 +2572,10 @@ document.addEventListener('keydown', (ev) => {
 });
 
 window.__studio = {
-  openFiles, closeFiles, backFromFolder, pickDiskRoot, saveTakeToDisk, DISK, loadDiskRoot, backToCamera, refitCanvas, closeSettings, newFolder, openFolder, closeFolder, addTakesToFolder, addImagesToFolder, buildFolderManifest, S, S, beginRecording, cutTake, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters, publicUpload, startUpload };
+  showManifest, openFiles, closeFiles, backFromFolder, pickDiskRoot, saveTakeToDisk, DISK, loadDiskRoot, backToCamera, refitCanvas, closeSettings, newFolder, openFolder, closeFolder, addTakesToFolder, addImagesToFolder, buildFolderManifest, S, S, beginRecording, cutTake, startRecording, stopRecording, openDevices, buildExport, startRename, getSelected, sliceWebm, findClusters };
 
 document.addEventListener('DOMContentLoaded', init);
 })();
 </script>
 </body>
-      </html>
+  </html>
