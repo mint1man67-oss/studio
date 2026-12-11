@@ -854,6 +854,7 @@ if (q && u / q > 0.85) toast('المساحة على الجهاز قربت تخل
 } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.recording && !S.paused) lockWake(); });
+try { if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', () => { if (!S.recording) { openDevices().catch(() => {}); } }); } catch (e) {}
 window.addEventListener('beforeunload', (ev) => { if (S.recording) { ev.preventDefault(); ev.returnValue = 'فيه تسجيل شغال. لو قفلت أو عملت ريفريش هتخسره.'; return ev.returnValue; } });
 /* ---------- لقطة شاشة من المعاينة ---------- */
 function takeShot() {
@@ -2135,7 +2136,14 @@ if (b) copyText(b.dataset.copy);
 });
 /* ---------- عد تنازلي ---------- */
 async function beginRecording() {
-if (S.recording) return;
+if (S.recording) {
+const alive = (S.recorders || []).some(r => r && r.rec && r.rec.state === 'recording');
+if (alive) return;
+try { stopRecording(); } catch (e) {}
+S.recording = false;
+toast('نضفت حالة تسجيل قديمة. دوس تسجيل تاني.', 4500);
+return;
+}
 if (S.mode === 'screen' && !S.screenStream) {
 const ok = await pickScreen();
 if (!ok) return;
