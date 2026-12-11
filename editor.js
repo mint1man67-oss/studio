@@ -2121,6 +2121,49 @@
       return S.studioAssets;
     }).catch(() => { S.studioAssets = []; return []; });
   }
+  // ---- open a studio take handed over by the studio page: editor.html?take=<id>
+  function showTakeNotice(msg, bad) {
+    const el = document.getElementById('takeNotice');
+    if (!el) { toast(msg, !!bad); return; }
+    el.className = 'takeNotice' + (bad ? ' bad' : '');
+    el.innerHTML = '<span>' + esc(msg) + '</span><button class="mini" type="button" aria-label="قفل الرسالة">✕</button>';
+    el.hidden = false;
+    const b = el.querySelector('button');
+    if (b) b.addEventListener('click', () => { el.hidden = true; });
+  }
+  function openTakeFromUrl() {
+    let tid = '';
+    try { tid = new URLSearchParams(location.search).get('take') || ''; } catch (e) {}
+    if (!tid) return;
+    tid = String(tid).trim();
+    const cleanUrl = () => {
+      try {
+        const u = new URL(location.href);
+        u.searchParams.delete('take');
+        history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
+      } catch (e) {}
+    };
+    const list = S.studioAssets || [];
+    const a2 = list.find((x) => x.id === 'st:' + tid + ':v') || list.find((x) => x.id === 'st:' + tid + ':a');
+    cleanUrl();
+    if (!a2) {
+      showTakeNotice(list.length
+        ? 'التسجيل اللي جاي من الاستوديو مش موجود في المتصفح ده — يمكن اتمسح. اختار تسجيل تاني من تاب «تسجيلات الاستوديو»، أو ارفع الفيديو من جهازك.'
+        : 'مفيش تسجيلات استوديو في المتصفح ده. سجّل من صفحة الاستوديو الأول، أو ارفع فيديو من جهازك على المكتبة.', true);
+      return;
+    }
+    if (!(a2.size > 0)) {
+      showTakeNotice('التسجيل ده فاضي (مفيش بيانات متسجلة). سجّل واحد جديد من الاستوديو.', true);
+      return;
+    }
+    S.folder = 'studio';
+    renderFolders(); renderAssets();
+    S.playhead = 0;
+    addAssetToTimeline(a2.id, 0);
+    seekTo(0);
+    if (D.trackarea) D.trackarea.scrollLeft = 0;
+    showTakeNotice('التسجيل «' + a2.name + '» اتفتح على التايم لاين في المسار ' + (a2.kind === 'audio' ? 'A1' : 'V1') + '.');
+  }
 
   // ============================================================ batch C: audio + export
   const PEAKS = new Map();
@@ -2381,7 +2424,7 @@
         applyRatio(S.proj.ratio || '16:9', true);
         layApply();
         renderFolders(); renderAssets();
-        refreshStudio().then(() => { renderFolders(); renderAssets(); });
+        refreshStudio().then(() => { renderFolders(); renderAssets(); openTakeFromUrl(); });
         renderAll();
         saveState(p ? 'محفوظ' : 'مشروع جديد', p ? 'ok' : '');
         if (!p) queueSave();
