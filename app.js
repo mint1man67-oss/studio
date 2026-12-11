@@ -226,7 +226,7 @@ const longQuiet = silentSince && (now - silentSince > 1400);
 if (el.silence) { el.silence.textContent = micHintText(); el.silence.classList.toggle('show', !!longQuiet); }
 if (longQuiet && now - lastWarn > 15000) {
 lastWarn = now;
-setStatus('المايك مش واصل صوت', 'bad');
+setStatus(/WO ?Mic/i.test(micLabelNow()) ? 'المايك مش واصل صوت — افتح تطبيق WO Mic على الموبايل و اعمله Connect' : 'المايك مش واصل صوت', 'bad');
 } else if (!longQuiet && silentSince === 0 && S.micStream) {
 setStatus('الكاميرا و المايك جاهزين', 'ok');
 }
@@ -338,11 +338,24 @@ if (el.idle) el.idle.style.display = '';
 }
 /* ---------- تركيب الشاشة + الكاميرا ---------- */
 const PIP_FRAME_URI = 'frame.svg';
-const PIP_INNER = 0.0957;
+/* فتحة الكاميرا في البرواز (نِسَب من الصورة 1024) — مستطيل بنسبة الرسمة 729×672 */
+const PIP_RECT = { x: 148 / 1024, y: 150 / 1024, w: 729 / 1024, h: 672 / 1024 };
 (function loadPipFrame() {
 try {
 const im = new Image();
-im.onload = () => { window.PIP_FRAME_IMG = im; };
+im.onload = () => {
+try {
+// نرسم الـSVG مرة واحدة على كانفس، عشان الرسم ما يتكررش كل فريم
+const side = 1024;
+const c = document.createElement('canvas');
+c.width = side; c.height = side;
+const cx = c.getContext('2d');
+cx.drawImage(im, 0, 0, side, side);
+window.PIP_FRAME_IMG = c;
+window.PIP_FRAME_IMG.complete = true;
+window.PIP_FRAME_IMG.naturalWidth = side;
+} catch (e) { window.PIP_FRAME_IMG = im; }
+};
 im.src = PIP_FRAME_URI;
 } catch (e) {}
 })();
@@ -452,10 +465,10 @@ const drawScreen = () => { if (screenV) drawCover(ctx, screenV, screenRect.x, sc
 const drawCam = () => {
 if (!camV || !camV.videoWidth) return;
 if (camRect.w < W - 2) {
-const inx = camRect.x + camRect.w * PIP_INNER, iny = camRect.y + camRect.h * PIP_INNER;
-const inw = camRect.w * (1 - PIP_INNER * 2), inh = camRect.h * (1 - PIP_INNER * 2);
+const inx = camRect.x + camRect.w * PIP_RECT.x, iny = camRect.y + camRect.h * PIP_RECT.y;
+const inw = camRect.w * PIP_RECT.w, inh = camRect.h * PIP_RECT.h;
 ctx.save();
-roundRect(ctx, inx, iny, inw, inh, Math.max(6, inw * 0.04));
+roundRect(ctx, inx, iny, inw, inh, Math.max(4, inw * 0.035));
 ctx.clip();
 drawCover(ctx, camV, inx, iny, inw, inh, true);
 ctx.restore();
