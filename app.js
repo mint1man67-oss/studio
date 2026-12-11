@@ -338,6 +338,7 @@ if (el.idle) el.idle.style.display = '';
 }
 }
 /* ---------- تركيب الشاشة + الكاميرا ---------- */
+/* مكان واحد لصورة البرواز: لما رسمة 16:9 الجديدة توصل، استبدل frame.svg بيها (نفس الاسم) */
 const PIP_FRAME_URI = 'frame.svg';
 /* صور حركة التبديل (نص شمال + نص يمين) — تتغير من هنا بس لما توصل من بيكاسو */
 const SWAP_HALVES = { left: (window.SWAP_HALVES_ART || {}).left || '', right: (window.SWAP_HALVES_ART || {}).right || '', ms: 520 };
@@ -394,16 +395,22 @@ if (w > cap) { h = Math.round(h * cap / w); w = cap; }
 w -= w % 2; h -= h % 2;
 return { w, h };
 }
-function pipSide(W, H) { return Math.round(Math.min(W, H) * 0.30); }
-function cornerPos(corner, W, H, side) {
+/* نافذة الكاميرا مستطيل 16:9 */
+function pipSize(W, H) {
+const h = Math.max(2, Math.round(Math.min(W, H) * 0.26 / 2) * 2);
+const w = Math.max(2, Math.round(h * 16 / 9 / 2) * 2);
+return { w: Math.min(w, Math.round(W * 0.55)), h };
+}
+function pipSide(W, H) { return pipSize(W, H).w; }
+function cornerPos(corner, W, H, sw, sh) {
 const m = Math.round(W * 0.025);
 if (corner === 'tl') return { x: m, y: m };
-if (corner === 'tr') return { x: W - side - m, y: m };
-if (corner === 'bl') return { x: m, y: H - side - m };
-return { x: W - side - m, y: H - side - m };
+if (corner === 'tr') return { x: W - sw - m, y: m };
+if (corner === 'bl') return { x: m, y: H - sh - m };
+return { x: W - sw - m, y: H - sh - m };
 }
-function nearestCorner(x, y, W, H, side) {
-const c = { tl: { x: 0, y: 0 }, tr: { x: W - side, y: 0 }, bl: { x: 0, y: H - side }, br: { x: W - side, y: H - side } };
+function nearestCorner(x, y, W, H, sw, sh) {
+const c = { tl: { x: 0, y: 0 }, tr: { x: W - sw, y: 0 }, bl: { x: 0, y: H - sh }, br: { x: W - sw, y: H - sh } };
 let best = 'br', bd = Infinity;
 for (const k in c) { const d = Math.hypot(c[k].x - x, c[k].y - y); if (d < bd) { bd = d; best = k; } }
 return best;
@@ -470,11 +477,12 @@ ctx.fillStyle = '#000';
 ctx.fillRect(0, 0, W, H);
 const screenV = S.screenPreviewEl;
 const camV = document.getElementById('cam');
-const side = pipSide(W, H);
+const psz = pipSize(W, H);
+const side = psz.w;
 const t = COMP.t;
 const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-const pos = COMP.free || cornerPos(S.pipCorner, W, H, side);
-const pip = { x: pos.x, y: pos.y, w: side, h: side };
+const pos = COMP.free || cornerPos(S.pipCorner, W, H, psz.w, psz.h);
+const pip = { x: pos.x, y: pos.y, w: psz.w, h: psz.h };
 const full = { x: 0, y: 0, w: W, h: H };
 const lerp = (a, b, k) => a + (b - a) * k;
 const rectLerp = (a, b, k) => ({ x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), w: lerp(a.w, b.w, k), h: lerp(a.h, b.h, k) });
@@ -484,8 +492,12 @@ const drawScreen = () => { if (screenV) drawCover(ctx, screenV, screenRect.x, sc
 const drawCam = () => {
 if (!camV || !camV.videoWidth) return;
 if (camRect.w < W - 2) {
-const inx = camRect.x + camRect.w * PIP_RECT.x, iny = camRect.y + camRect.h * PIP_RECT.y;
-const inw = camRect.w * PIP_RECT.w, inh = camRect.h * PIP_RECT.h;
+let inx = camRect.x + camRect.w * PIP_RECT.x, iny = camRect.y + camRect.h * PIP_RECT.y;
+let inw = camRect.w * PIP_RECT.w, inh = camRect.h * PIP_RECT.h;
+/* نافذة الكاميرا 16:9 بالظبط (أكبر مستطيل 16:9 جوّه الفتحة) */
+const ar = 16 / 9;
+if (inw / inh > ar) { const nw = inh * ar; inx += (inw - nw) / 2; inw = nw; }
+else { const nh = inw / ar; iny += (inh - nh) / 2; inh = nh; }
 ctx.save();
 roundRect(ctx, inx, iny, inw, inh, Math.max(4, inw * 0.035));
 ctx.clip();
@@ -1060,7 +1072,8 @@ const stage = document.getElementById('stage');
 const r = stage.getBoundingClientRect();
 const sz = compSize();
 if (moved && COMP.free) {
-S.pipCorner = nearestCorner(COMP.free.x, COMP.free.y, sz.w, sz.h, pipSide(sz.w, sz.h));
+const ps2 = pipSize(sz.w, sz.h);
+S.pipCorner = nearestCorner(COMP.free.x, COMP.free.y, sz.w, sz.h, ps2.w, ps2.h);
 localStorage.setItem('pip_corner', S.pipCorner);
 if (window.__markCorner) window.__markCorner();
 }
