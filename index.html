@@ -2312,6 +2312,7 @@ function renderFolders() {
       '<button class="iconbtn" data-folddel="' + f.id + '" title="امسح الفولدر" style="align-self:flex-end"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/></svg></button>' +
       '</div>';
   }).join('');
+  if (!list.length) box.innerHTML = '<div class="empty" style="grid-column:1/-1;padding:30px;text-align:center;border:1px dashed #26303d;border-radius:13px">مفيش فولدرات لسه.<br>دوس «+ فولدر جديد» و حط فيه تسجيلاتك و صورك.</div>';
   const hint = document.getElementById('filesHint');
   if (hint) hint.innerHTML = loose ? '<bdi>' + loose + '</bdi> تسجيل/صورة لسه من غير فولدر (موجودين في التسجيلات).' : '';
 }
@@ -2624,4 +2625,4 @@ document.addEventListener('DOMContentLoaded', init);
 })();
 </script>
 </body>
-</html>
+      </html>
