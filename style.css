@@ -69,7 +69,10 @@ main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
 .gridov i:nth-child(2){left:66.66%;top:0;bottom:0;width:1px}
 .gridov i:nth-child(3){top:33.33%;left:0;right:0;height:1px}
 .gridov i:nth-child(4){top:66.66%;left:0;right:0;height:1px}
-.gridbtn{margin-left:auto;margin-right:6px}
+.stagebtns{position:absolute;bottom:12px;left:12px;display:flex;align-items:center;gap:8px;z-index:6}
+.stagebtns .fsbtn{position:static;bottom:auto;left:auto;min-width:32px;min-height:32px;justify-content:center;padding:6px 8px}
+.stagebtns .sbtn{margin:0}
+.stagebtns .fsbtn .fsicon{display:grid;place-items:center}
 .spdsel{flex:0 0 auto}
 .spdsel select{height:26px;font-size:11.5px;padding:0 2px;min-width:58px;width:58px}
 .trimbadge{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
