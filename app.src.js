@@ -357,7 +357,7 @@ if (el.idle) el.idle.style.display = '';
 }
 /* ---------- تركيب الشاشة + الكاميرا ---------- */
 /* مصدر واحد للبرواز: نفس صورة pr-face اللي الـoverlay بيستخدمها */
-const PIP_FRAME_URI = 'frame-pr.svg';
+const PIP_FRAME_URI = 'frame-pr.svg?v=20261212b34';
 /* صور حركة التبديل (نص شمال + نص يمين) — تتغير من هنا بس لما توصل من بيكاسو */
 const SWAP_MS = 760;
 const SWAP_HALVES = { left: (window.SWAP_HALVES_ART || {}).left || '', right: (window.SWAP_HALVES_ART || {}).right || '', ms: SWAP_MS };
@@ -583,10 +583,12 @@ box.style.height = (target.h * k) + 'px';
 }
 /* ---------- برواز الكاميرا: طبقة عرض فوق المعاينة (مش جزء من التسجيل) ---------- */
 /* لما ملف البرواز النهائي يوصل: src = اسم الملف، و inset = نِسَب الفتحة جوه الصورة (0..1) */
-const CAM_FRAME = { src: 'frame-pr.svg', inset: { x: 0.12, y: 0.10, w: 0.76, h: 0.76 } };
+const CAM_FRAME = { src: 'frame-pr.svg?v=20261212b34', inset: { x: 0.12, y: 0.10, w: 0.76, h: 0.76 } };
 function camVisibleRect() {
 const stageEl = document.getElementById('stage');
 if (!stageEl) return null;
+/* البرواز بقى لمشاركة الشاشة بس: مفيش مشاركة = مفيش برواز خالص */
+if (!S.screenStream) return null;
 const st = stageEl.getBoundingClientRect();
 if (!st.width || !st.height) return null;
 /* البرواز مربوط بمستطيل الـPiP نفسه لما يكون ظاهر — مش بحسابات الكانفس */
@@ -595,7 +597,7 @@ if (pipEl && pipEl.classList.contains('show')) {
 const pr = pipEl.getBoundingClientRect();
 if (pr.width > 8 && pr.height > 8) return { x: pr.left - st.left, y: pr.top - st.top, w: pr.width, h: pr.height };
 }
-if (S.screenStream && COMP.camDrawRect && COMP.cv && COMP.cv.width) {
+if (COMP.camDrawRect && COMP.cv && COMP.cv.width) {
 /* الكانفس معروض بـ object-fit:contain جوه الستايج، فلازم نحسب المستطيل اللي بيتعرض فعلاً مش الستايج كله */
 const cw = COMP.cv.width, ch = COMP.cv.height;
 const ar = cw / ch, sar = st.width / st.height;
@@ -605,38 +607,24 @@ const ox = (st.width - vw) / 2, oy = (st.height - vh) / 2;
 const k = vw / cw;
 return { x: ox + COMP.camDrawRect.x * k, y: oy + COMP.camDrawRect.y * k, w: COMP.camDrawRect.w * k, h: COMP.camDrawRect.h * k };
 }
-/* وضع الكاميرا: البرواز 16:9 جوه الستايج، و الفيديو جوه فتحته */
-/* على الشاشات الضيقة نسيب شريط فوق للشارة (1080p) عشان ما تقعدش على البرواز */
-const padTop = (window.innerWidth <= 1100) ? 58 : 0;
-const availH = Math.max(60, st.height - padTop);
-const fw = Math.min(st.width, availH * 16 / 9);
-const fh = fw * 9 / 16;
-return { x: (st.width - fw) / 2, y: padTop + (availH - fh) / 2, w: fw, h: fh, full: true };
+return null;
 }
 function syncCamFrame() {
 const box = document.getElementById('camFrame');
 if (!box) return;
-if (!CAM_FRAME.src) { box.classList.remove('show'); return; }
-if (!S.camStream && !S.screenStream) { box.classList.remove('show'); return; }
-const r = camVisibleRect();
-if (!r || r.w < 8 || r.h < 8) { box.classList.remove('show'); return; }
-if (r.full) {
-const ins2 = CAM_FRAME.inset;
-box.style.left = r.x + 'px'; box.style.top = r.y + 'px';
-box.style.width = r.w + 'px'; box.style.height = r.h + 'px';
-box.classList.add('show');
 const camEl = document.getElementById('cam');
+const hide = () => {
+box.classList.remove('show');
+/* نسيب الكاميرا ترجع لطبيعتها بالـCSS (مفيش مقاس مضمون من البرواز) */
 if (camEl) {
-camEl.style.right = 'auto';
-camEl.style.bottom = 'auto';
-camEl.style.left = (r.x + ins2.x * r.w) + 'px';
-camEl.style.top = (r.y + ins2.y * r.h) + 'px';
-camEl.style.width = (ins2.w * r.w) + 'px';
-camEl.style.height = (ins2.h * r.h) + 'px';
-camEl.style.objectFit = 'contain';
+camEl.style.left = ''; camEl.style.top = ''; camEl.style.width = ''; camEl.style.height = '';
+camEl.style.right = ''; camEl.style.bottom = '';
 }
-return;
-}
+};
+/* البرواز بيترسم جوه الكومبوزيتور نفسه (و ده اللي بيتسجل)، فمفيش طبقة عرض فوقه عشان ما يبقاش برواز جوه برواز */
+if (!CAM_FRAME.src || !S.screenStream || CAM_FRAME.overlay !== true) { hide(); return; }
+const r = camVisibleRect();
+if (!r || r.w < 8 || r.h < 8) { hide(); return; }
 const ins = CAM_FRAME.inset;
 const iw = ins.w > 0 ? ins.w : 1, ih = ins.h > 0 ? ins.h : 1;
 const fw = r.w / iw, fh = r.h / ih;
