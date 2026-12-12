@@ -353,6 +353,9 @@ dialog.man{width:min(620px,94vw)}
 .pipbox.show{display:block}
 .pipbox.dragging{cursor:grabbing;transition:none}
 .pipdrag{position:absolute;inset:0;border-radius:14px}
+/* إطار الكاميرا الصغيرة: مش باين في الحالة العادية، بيظهر بس عند المرور أو السحب */
+.pipbox::after{content:'';position:absolute;inset:0;border-radius:14px;border:1.5px solid rgba(53,224,138,.9);box-shadow:0 0 0 3px rgba(53,224,138,.18);opacity:0;transition:opacity .16s ease;pointer-events:none}
+.pipbox:hover::after,.pipbox.dragging::after{opacity:1}
 .swapbtn{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:6;display:none;align-items:center;gap:7px;background:rgba(9,12,17,.86);border:1px solid #2c3543;color:#dbe6f2;border-radius:999px;padding:8px 13px;font-size:12px;font-weight:600}
 .swapbtn:hover{background:rgba(20,28,38,.95)}
 .stage.screen-mode.has-screen .swapbtn{display:inline-flex}
