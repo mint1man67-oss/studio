@@ -402,3 +402,16 @@ header{height:auto;flex-wrap:wrap;padding:7px 10px;gap:8px}
 .ruler{margin-inline-start:56px;font-size:9px}
 .tlabel{width:48px;flex:0 0 48px;font-size:10px}
 }
+
+/* ---------- الورقة ---------- */
+.sheetdlg{width:min(760px,94vw);max-width:94vw;padding:0;border:1px solid #2c3543;border-radius:14px;background:#0d1117;color:#dbe6f2;direction:rtl}
+.sheetdlg::backdrop{background:rgba(3,5,8,.66)}
+.sheettop{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #1d2530}
+.sheetTitle{flex:1;min-width:0;background:#0a0e13;border:1px solid #2c3543;border-radius:9px;color:#eaf2fb;font:inherit;font-size:15px;font-weight:700;padding:9px 12px}
+.sheetTitle::placeholder{color:#5b6675}
+.sheetsaved{font-size:11.5px;color:#35e08a;min-width:52px;text-align:left}
+.sheettools{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #1d2530;flex-wrap:wrap}
+.sheethint{font-size:11px;color:#7d8899}
+.sheetbody{min-height:320px;max-height:56vh;overflow:auto;padding:16px 18px;font-size:14.5px;line-height:1.9;color:#e6eef8;outline:none;white-space:pre-wrap;word-break:break-word}
+.sheetbody:empty:before{content:attr(data-ph);color:#5b6675}
+.sheetbody img{max-width:100%;height:auto;display:block;margin:10px 0;border-radius:8px}
