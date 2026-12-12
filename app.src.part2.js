@@ -741,7 +741,7 @@ if (f) insertSheetImage(f);
 }
 if (el.sheetClose) el.sheetClose.addEventListener('click', async () => { await sheetFlush(); try { el.sheetDlg.close(); } catch (e) {} });
 /* ---------- الرفع على درايف نعنع (Cloudflare Worker) ---------- */
-const UP = { base: 'https://studio-upload.mint1man67.workers.dev', key: 'b3a2100140bc9a34d3dd463e861de9145d86cbb0cc583e12' };
+const UP = { base: 'https://studio-upload.mint1man67.workers.dev', key: '5913154f771a9b1ecc242dca611c2a16dace30b86d3d943b' };
 function upErr(r) {
 const e = new Error((r && r.message) || 'الرفع فشل.');
 e.code = r && r.error;
