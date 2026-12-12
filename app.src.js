@@ -18,7 +18,7 @@ takesList: $('#takesList'), takesCount: $('#takesCount'),
 camSel: $('#camSel'), micSel: $('#micSel'), lv: $$('#lv i'),
 srvBar: $('#srvBar'), srvTxt: $('#srvTxt'),
 toast: $('#toast'),
-ghDlg: $('#ghDlg'), ghToken: $('#ghToken'), ghRepo: $('#ghRepo'), ghMsg: $('#ghMsg'),
+
 fsBtn: $('#fsBtn'), trkVideo: $('[data-trk="video"]'), trkAudio: $('[data-trk="audio"]'), trimov: $('#trimov'), dimA: $('#dimA'), dimB: $('#dimB'), tsel: $('#tsel'), trimInfo: $('#trimInfo'), menu: $('#menu'),
 setBtn: $('#setBtn'), linkDlg: $('#linkDlg'), linkBody: $('#linkBody'), linkClose: $('#linkClose'), setDlg: $('#setPage'), setPage: $('#setPage'), setBack: $('#setBack'), setSave: $('#setSave'), fmtSel: $('#fmtSel'), cntSel: $('#cntSel'), waySel2: $('#waySel2'), cutBtn: $('#cutBtn'), zIn: $('#zIn'), zOut: $('#zOut'), countdown: $('#countdown'),
 ghSave: $('#ghSave'), links: $('#links'), waySel: $('#waySel'), qualSel: $('#qualSel'), qinfo: $('#qinfo'), ghOpen: $('#ghOpen'), ghClose: $('#ghClose'), ghTest: $('#ghTest'),
@@ -1625,4 +1625,4 @@ rq.onsuccess = () => res(rq.result || []);
 rq.onerror = () => res([]);
 } catch (e) { res([]); }
 });
-             }
+  }
