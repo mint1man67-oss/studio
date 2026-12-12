@@ -587,7 +587,7 @@ const CAM_FRAME = { src: 'frame-pr.svg?v=20261212b34', inset: { x: 0.12, y: 0.10
 function camVisibleRect() {
 const stageEl = document.getElementById('stage');
 if (!stageEl) return null;
-/* البرواز بقى لمشاركة الشاشة بس: مفيش مشاركة = مفيش برواز خالص */
+/* البرواز بيظهر في وضع مشاركة الشاشة بس — مش في وضع الكاميرا و لا وضع الصوت */
 if (!S.screenStream) return null;
 const st = stageEl.getBoundingClientRect();
 if (!st.width || !st.height) return null;
@@ -613,18 +613,20 @@ function syncCamFrame() {
 const box = document.getElementById('camFrame');
 if (!box) return;
 const camEl = document.getElementById('cam');
-const hide = () => {
+/* طبقة العرض مقفولة عن قصد: البرواز بيترسم جوه الكومبوزيتور بس،
+   فالمعاينة = اللي بيتسجل بالظبط. CAM_FRAME.overlay مش بيتحدد في أي مكان،
+   فالشرط اللي تحت بيرجّع على طول و يمسح أي ستايل متبقي على الكاميرا. */
+const reset = () => {
 box.classList.remove('show');
-/* نسيب الكاميرا ترجع لطبيعتها بالـCSS (مفيش مقاس مضمون من البرواز) */
 if (camEl) {
-camEl.style.left = ''; camEl.style.top = ''; camEl.style.width = ''; camEl.style.height = '';
+camEl.style.left = ''; camEl.style.top = '';
+camEl.style.width = ''; camEl.style.height = '';
 camEl.style.right = ''; camEl.style.bottom = '';
 }
 };
-/* البرواز بيترسم جوه الكومبوزيتور نفسه (و ده اللي بيتسجل)، فمفيش طبقة عرض فوقه عشان ما يبقاش برواز جوه برواز */
-if (!CAM_FRAME.src || !S.screenStream || CAM_FRAME.overlay !== true) { hide(); return; }
+if (!CAM_FRAME.src || !S.screenStream || true !== CAM_FRAME.overlay) return void reset();
 const r = camVisibleRect();
-if (!r || r.w < 8 || r.h < 8) { hide(); return; }
+if (!r || r.w < 8 || r.h < 8) return void reset();
 const ins = CAM_FRAME.inset;
 const iw = ins.w > 0 ? ins.w : 1, ih = ins.h > 0 ? ins.h : 1;
 const fw = r.w / iw, fh = r.h / ih;
@@ -1613,4 +1615,4 @@ rq.onsuccess = () => res(rq.result || []);
 rq.onerror = () => res([]);
 } catch (e) { res([]); }
 });
-  }
+}
