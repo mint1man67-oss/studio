@@ -95,7 +95,7 @@ window.__markCorner = markCorner;
 if (el.waySel) {
 S.uploadWay = 'github';
 el.waySel.value = S.uploadWay;
-el.waySel.addEventListener('change', () => { S.uploadWay = el.waySel.value; localStorage.setItem('upload_way', S.uploadWay); ghUI(); });
+el.waySel.addEventListener('change', () => { S.uploadWay = el.waySel.value; localStorage.setItem('upload_way', S.uploadWay); });
 }
 // نقل لوحة الأجهزة جوه الإعدادات
 if (el.linkClose && el.linkDlg) el.linkClose.addEventListener('click', () => el.linkDlg.close());
@@ -194,7 +194,6 @@ localStorage.setItem('fmt', S.format);
 localStorage.setItem('countdown', String(S.countdown));
 localStorage.setItem('upload_way', S.uploadWay);
 if (el.waySel) el.waySel.value = S.uploadWay;
-ghUI();
 el.setDlg.hidden = true;
 refitCanvas();
 toast('الإعدادات اتحفظت.');
@@ -241,11 +240,6 @@ el.tcode.innerHTML = '<b>' + fmt(S.view.playhead) + '</b> / ' + fmt(S.dur);
 el.aud.addEventListener('pointerdown', (ev) => { scrubbing = true; el.aud.setPointerCapture(ev.pointerId); scrub(ev); });
 el.aud.addEventListener('pointermove', (ev) => { if (scrubbing) scrub(ev); });
 el.aud.addEventListener('pointerup', () => { scrubbing = false; });
-el.upload.addEventListener('click', () => startUpload());
-el.ghSave.addEventListener('click', saveGh);
-if (el.ghOpen) el.ghOpen.addEventListener('click', openGh);
-el.ghClose.addEventListener('click', () => el.ghDlg.close());
-el.ghTest.addEventListener('click', testGh);
 window.addEventListener('pagehide', stopPlayback);
 window.addEventListener('beforeunload', stopPlayback);
 function isTypingTarget(t) {
@@ -331,152 +325,13 @@ if (S.takes.length) selectTake(S.takes[0].id);
 else { clearTimelineCanvas(); el.ruler.innerHTML = ''; }
 el.stopBtn.disabled = true;
 applyMode();
-ghUI();
 initFolders();
 await loadDiskRoot();
 if (location.search.includes('selftest')) runSelfTest();
 }
-/* ---------- الرفع على GitHub ---------- */
-const GH = {
-get token() { return localStorage.getItem('gh_token') || ''; },
-set token(v) { localStorage.setItem('gh_token', v); },
-get repo() { return localStorage.getItem('gh_repo') || ''; },
-set repo(v) { localStorage.setItem('gh_repo', v); },
-PART: 8 * 1024 * 1024,
-};
-const ghState = { busy: false };
-function ghReady() { return !!(GH.token && GH.repo && GH.repo.includes('/')); }
-function ghUI() {
-if (el.upload) el.upload.hidden = true;
-if (S.uploadWay !== 'github') {
-if (el.srvTxt) { el.srvTxt.textContent = 'موقع رفع عام مؤقت'; el.srvTxt.dir = 'rtl'; }
-el.upload.classList.remove('soon');
-return;
-}
-if (ghReady()) {
-if (el.srvTxt) { el.srvTxt.textContent = GH.repo; el.srvTxt.dir = 'ltr'; }
-if (el.ghOpen) el.ghOpen.textContent = 'إعدادات';
-el.upload.classList.remove('soon');
-} else {
-if (el.srvTxt) { el.srvTxt.textContent = 'مش متوصل'; el.srvTxt.dir = 'rtl'; }
-if (el.ghOpen) el.ghOpen.textContent = 'اربطه';
-el.upload.classList.add('soon');
-}
-}
-function openGh() {
-el.ghToken.value = GH.token;
-el.ghRepo.value = GH.repo;
-el.ghMsg.textContent = '';
-el.ghDlg.showModal();
-}
-function saveGh() {
-const t = el.ghToken.value.trim(), r = el.ghRepo.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\/+$/, '');
-if (!t || !r.includes('/')) { el.ghMsg.textContent = 'محتاج التوكن و اسم الريبو بالشكل owner/repo'; return; }
-GH.token = t; GH.repo = r;
-ghUI();
-el.ghDlg.close();
-toast('اتربط. جرّب ترفع تيك.');
-}
-async function ghApi(path, opts = {}) {
-const r = await fetch('https://api.github.com' + path, {
-method: opts.method || 'GET',
-headers: {
-'Authorization': 'Bearer ' + GH.token,
-'Accept': 'application/vnd.github+json',
-'X-GitHub-Api-Version': '2022-11-28',
-...(opts.body ? { 'Content-Type': 'application/json' } : {}),
-},
-body: opts.body ? JSON.stringify(opts.body) : undefined,
-});
-const txt = await r.text();
-if (!r.ok) throw new Error('GitHub ' + r.status + ': ' + txt.slice(0, 180));
-return txt ? JSON.parse(txt) : {};
-}
-async function testGh() {
-el.ghMsg.textContent = 'بجرّب…';
-try {
-if (!GH.token) { el.ghMsg.textContent = 'حط التوكن الأول'; return; }
-const u = await ghApi('/user');
-let repoOk = false, note = '';
-const [owner, name] = (el.ghRepo.value.trim() || GH.repo).split('/');
-if (owner && name) {
-try { await ghApi('/repos/' + owner + '/' + name); repoOk = true; }
-catch (e) { note = ' الريبو مش موجود أو مش مسموح.'; }
-}
-el.ghMsg.textContent = 'التوكن شغال (' + (u.login || '?') + ').' + (repoOk ? ' الريبو موجود.' : note);
-} catch (e) { el.ghMsg.textContent = 'التوكن مش شغال: ' + e.message; }
-}
-const b64Of = (blob) => new Promise((res, rej) => {
-const fr = new FileReader();
-fr.onload = () => res(String(fr.result).split(',')[1] || '');
-fr.onerror = () => rej(new Error('read fail'));
-fr.readAsDataURL(blob);
-});
-async function sha256Hex(buf) {
-const h = await crypto.subtle.digest('SHA-256', buf);
-return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
 function setProgress(p, label) {
 if (el.srvBar) el.srvBar.style.width = Math.round(p * 100) + '%';
 if (label && el.srvTxt) el.srvTxt.textContent = label;
-if (ghState.busy && p > 0 && p < 1 && label && /٪/.test(label)) el.upload.textContent = label;
-}
-async function uploadBlob(blob, dir, baseName, label, onStep) {
-const parts = [];
-const total = Math.ceil(blob.size / GH.PART) || 1;
-for (let i = 0; i < total; i++) {
-const slice = blob.slice(i * GH.PART, Math.min(blob.size, (i + 1) * GH.PART));
-const name = total === 1 ? baseName : baseName + '.part' + String(i + 1).padStart(2, '0');
-const buf = await slice.arrayBuffer();
-const content = await b64Of(slice);
-const res = await ghApi('/repos/' + GH.repo + '/contents/' + dir + '/' + name, {
-method: 'PUT',
-body: { message: 'upload ' + label + ' ' + name, content },
-});
-parts.push({ name, bytes: slice.size, sha256: await sha256Hex(buf), url: res.content ? res.content.html_url : '' });
-onStep((i + 1) / total);
-}
-return parts;
-}
-async function startUploadGitHub() {
-if (ghState.busy) return;
-const take = getSelected();
-if (!take) return toast('اختار تيك الأول من القائمة.');
-if (!ghReady()) { openGh(); return toast('اربط حساب GitHub الأول.'); }
-if (!take.videoBlob && !take.audioBlob) return toast('التيك ده فاضي.');
-ghState.busy = true;
-el.upload.disabled = true;
-const stamp = new Date(take.createdAt).toISOString().slice(0, 16).replace(/[:T]/g, '-');
-const dir = 'takes/' + stamp + '-' + take.id;
-try {
-setProgress(0.02, 'بيرفع الفيديو…');
-const video = take.videoBlob ? await uploadBlob(take.videoBlob, dir, 'video.webm', 'video', (p) => setProgress(0.02 + p * 0.6)) : [];
-let audio = [];
-if (take.audioBlob) {
-setProgress(0.66, 'بيرفع الصوت…');
-audio = await uploadBlob(take.audioBlob, dir, 'audio.webm', 'audio', (p) => setProgress(0.66 + p * 0.28));
-}
-const manifest = {
-take: take.name, mode: take.mode, duration: +take.duration.toFixed(2), createdAt: new Date(take.createdAt).toISOString(),
-size: take.size, video, audio, note: 'الملفات متقسمة أجزاء، اجمعها بالترتيب بنفس الاسم.',
-};
-setProgress(0.97, 'بيكتب البيانات…');
-const m = await ghApi('/repos/' + GH.repo + '/contents/' + dir + '/manifest.json', {
-method: 'PUT',
-body: { message: 'manifest ' + take.name, content: btoa(unescape(encodeURIComponent(JSON.stringify(manifest, null, 2)))) },
-});
-setProgress(1, 'مرفوع');
-take.uploaded = { dir, manifest: m.content ? m.content.html_url : '' };
-renderTakes();
-toast('اترفع. المسار: ' + dir, 7000);
-} catch (e) {
-setProgress(0, 'فشل الرفع');
-toast('الرفع فشل: ' + e.message, 8000);
-} finally {
-ghState.busy = false;
-el.upload.disabled = false;
-setTimeout(() => { if (ghReady()) { setProgress(0, GH.repo); } }, 2500);
-}
 }
 /* ---------- الأسماء ---------- */
 function stampName(d) {
@@ -992,89 +847,6 @@ setExportProgress(1, '');
 setTimeout(() => setExportProgress(null), 2200);
 if (saved.length) toast('اتحمّل: ' + saved.join(' + ') + ' · ' + ((ex.video ? ex.video.size : 0) + (ex.audio ? ex.audio.size : 0) >= 1048576 ? (((ex.video ? ex.video.size : 0) + (ex.audio ? ex.audio.size : 0)) / 1048576).toFixed(1) + ' ميجا' : Math.round(((ex.video ? ex.video.size : 0) + (ex.audio ? ex.audio.size : 0)) / 1024) + ' كيلو') + (saved.length > 1 ? ' — لو المتصفح منع التاني، اسمح بالتحميل المتعدد و جرّب تاني.' : ''), 7000);
 if (ex.cut) setTimeout(() => toast(ex.videoExact || ex.audioExact ? 'اتحفظ بالمقطع اللي حددته.' : 'المقطع اتحفظ من غير قص دقيق، و هبعت معاه نقاط القص.', 5000), 7200);
-}
-/* ---------- الرفع ---------- */
-function ghErrMsg(e) {
-const m = String((e && e.message) || e);
-if (m.includes('401')) return 'التوكن غلط أو منتهي. اعمل توكن جديد و الصقه.';
-if (m.includes('403')) return 'التوكن مش عنده صلاحية كتابة على الريبو. لازم scope: repo.';
-if (m.includes('404')) return 'الريبو مش موجود أو الاسم غلط. اتأكد من owner/repo.';
-if (m.includes('422')) return 'GitHub رفض الملف (ممكن نفس الاسم موجود، أو الملف كبير).';
-if (m.includes('Failed to fetch') || m.includes('NetworkError')) return 'مفيش اتصال بـGitHub. اتأكد من النت و جرّب تاني.';
-return m.slice(0, 160);
-}
-async function uploadParts(blob, dir, base, label, from, to) {
-const parts = [];
-const total = Math.ceil(blob.size / GH.PART) || 1;
-for (let i = 0; i < total; i++) {
-if (ghState.abort) throw new Error('اتلغى');
-const slice = blob.slice(i * GH.PART, Math.min(blob.size, (i + 1) * GH.PART));
-const name = total === 1 ? base : base + '.part' + String(i + 1).padStart(2, '0');
-const buf = await slice.arrayBuffer();
-const content = await b64Of(slice);
-let res = null, err = null;
-for (let tryN = 0; tryN < 2 && !res; tryN++) {
-try {
-res = await ghApi('/repos/' + GH.repo + '/contents/' + dir + '/' + name, {
-method: 'PUT',
-body: { message: 'upload ' + label + ' ' + name, content },
-});
-} catch (e) { err = e; await new Promise(r => setTimeout(r, 700)); }
-}
-if (!res) throw err || new Error('upload failed');
-parts.push({ name, bytes: slice.size, sha256: await sha256Hex(buf), url: res.content ? res.content.html_url : '' });
-setProgress(from + ((i + 1) / total) * (to - from), label + ' ' + (i + 1) + '/' + total);
-}
-return parts;
-}
-async function startUpload() {
-if (ghState.busy) { ghState.abort = true; setProgress(0, 'بيوقف…'); return; }
-const take = getSelected();
-if (!take) return toast('اختار تيك الأول من القائمة.');
-if (!ghReady()) { openGh(); return toast('اربط حساب GitHub الأول.'); }
-if (!take.videoBlob && !take.audioBlob) return toast('التيك ده فاضي.');
-if (S.recording) return toast('استنى التسجيل يخلص.');
-ghState.busy = true; ghState.abort = false;
-el.upload.disabled = false;
-el.upload.classList.add('busy');
-el.upload.textContent = 'إلغاء الرفع';
-const base = safeName(take.name);
-const dir = 'takes/' + base;
-try {
-setProgress(0.01, 'بيسأل على الريبو…');
-const info = await ghApi('/repos/' + GH.repo);
-if (info.private === false) toast('خد بالك: الريبو ده عام، أي حد يشوف الفيديوهات. الأفضل ريبو خاص.', 7000);
-setProgress(0.03, 'بيجهز الملفات…');
-const ex = await buildExport(take);
-let video = [], audio = [];
-if (ex.video) video = await uploadParts(ex.video, dir, 'video.webm', 'الفيديو', 0.05, 0.65);
-if (ex.audio) audio = await uploadParts(ex.audio, dir, 'audio.wav', 'الصوت', 0.66, 0.94);
-const manifest = {
-name: take.name, mode: take.mode, duration: +take.duration.toFixed(2),
-createdAt: new Date(take.createdAt).toISOString(), size: take.size,
-trim: ex.cut ? { from: +ex.a.toFixed(2), to: +ex.b.toFixed(2), exactVideo: ex.videoExact, exactAudio: ex.audioExact } : null,
-files: { video, audio },
-note: 'لو الملف متقسم أجزاء، اجمعهم بالترتيب بنفس الاسم قبل الاستخدام.',
-};
-setProgress(0.96, 'بيكتب البيانات…');
-const m = await ghApi('/repos/' + GH.repo + '/contents/' + dir + '/manifest.json', {
-method: 'PUT',
-body: { message: 'manifest ' + base, content: btoa(unescape(encodeURIComponent(JSON.stringify(manifest, null, 2)))) },
-});
-take.uploaded = { dir, manifest: m.content ? m.content.html_url : '', at: Date.now() };
-await persist(take);
-renderTakes();
-setProgress(1, 'مرفوع');
-toast('اترفع على الريبو في: ' + dir, 8000);
-} catch (e) {
-setProgress(0, 'فشل الرفع');
-toast(e.message === 'اتلغى' ? 'الرفع اتلغى.' : 'الرفع فشل: ' + ghErrMsg(e), 9000);
-} finally {
-ghState.busy = false;
-el.upload.classList.remove('busy');
-el.upload.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#05291a" stroke-width="2.6"><path d="M12 19V5M5 12l7-7 7 7"/></svg> ارفع على السيرفر';
-setTimeout(() => { if (ghReady() && !ghState.busy) setProgress(0, GH.repo); }, 4000);
-}
 }
 /* ---------- رفع على موقع عام ---------- */
 function copyText(t) {
