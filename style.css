@@ -415,3 +415,5 @@ header{height:auto;flex-wrap:wrap;padding:7px 10px;gap:8px}
 .sheetbody{min-height:320px;max-height:56vh;overflow:auto;padding:16px 18px;font-size:14.5px;line-height:1.9;color:#e6eef8;outline:none;white-space:pre-wrap;word-break:break-word}
 .sheetbody:empty:before{content:attr(data-ph);color:#5b6675}
 .sheetbody img{max-width:100%;height:auto;display:block;margin:10px 0;border-radius:8px}
+
+.ghnote{font-size:11px;line-height:1.7;color:#7d8899;max-width:420px}
