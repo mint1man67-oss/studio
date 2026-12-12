@@ -74,7 +74,7 @@ main{flex:1;display:flex;gap:12px;padding:12px;min-height:0}
 .stagebtns .sbtn{margin:0}
 .stagebtns .fsbtn .fsicon{display:grid;place-items:center}
 .spdsel{flex:0 0 auto}
-.spdsel select{height:26px;font-size:11.5px;padding:0 2px;min-width:58px;width:58px}
+.spdbtn{height:26px;min-width:52px;font-size:11.5px;padding:0 9px;background:var(--panel2);border:1px solid #222a36;border-radius:8px;color:var(--txt);font-family:inherit;font-weight:600;direction:ltr}
 .trimbadge{max-width:118px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .thumbs .tb{height:32px;flex:1;border-radius:3px;background:linear-gradient(160deg,#2c3b4a,#1a2330)}
 .aud{height:62px}
@@ -219,10 +219,12 @@ dialog input:focus{outline:none;border-color:var(--green)}
 .stage.full{position:fixed;inset:0;z-index:70;border-radius:0;border:0;background:#000}
 .stage.full video{object-fit:contain}
 .stage.full .fsbtn{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.25)}
-.stage.full .fsbtn .fslabel{display:inline}
-.stage.full .fsbtn .fsicon{display:none}
+.stage.full .fsbtn .fslabel{display:none}
+.stage.full .fsbtn.haslabel .fslabel{display:inline}
+.stage.full .fsbtn.haslabel .fsicon{display:none}
+.stage.full .silence{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);max-width:min(720px,92vw);z-index:9;background:rgba(120,20,22,.95)}
 .hide{display:none !important}
-.silence{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:rgba(120,20,22,.92);border:1px solid #ff5a5c;color:#ffe3e3;font-size:11.5px;padding:7px 14px;border-radius:999px;display:none;z-index:6;white-space:nowrap}
+.silence{display:none;background:rgba(120,20,22,.92);border:1px solid #ff5a5c;color:#ffe3e3;font-size:11.5px;padding:7px 12px;border-radius:10px;text-align:center;line-height:1.5}
 .silence.show{display:block}
 .cbtn.playing{border-color:var(--green);background:#12261d}
 .cbtn.playing .sq{background:var(--green)}
@@ -372,3 +374,31 @@ dialog.man{width:min(620px,94vw)}
 .camframe.show{display:block}
 /* البرواز = الستايج 16:9، و الكاميرا جوه فتحته بالظبط من غير قص */
 .stage.has-frame video{object-fit:contain}
+
+/* ---------- تخطيط متجاوب: من ١١٠٠ بكسل و تحت ---------- */
+@media (max-width:1100px){
+main{flex-direction:column;overflow-y:auto;gap:10px}
+.maincol{flex:0 0 auto;min-width:0}
+.side{width:auto;flex:0 0 auto;max-height:240px}
+.previewrow{flex:0 0 auto;min-height:260px}
+.stage{min-height:260px}
+.vum{display:none}
+.tl-head{flex-wrap:wrap;row-gap:6px;gap:8px}
+.tl-head b{flex:0 0 auto}
+.tl-head .sp{display:none}
+.cutbtn,.trimbadge,.zoombtn,.back2{white-space:nowrap}
+.zoom input[type=range]{width:72px}
+
+}
+@media (max-width:860px){
+header{height:auto;flex-wrap:wrap;padding:7px 10px;gap:8px}
+.brand{font-size:13px}
+.modes{order:3;width:100%;margin-inline:0;justify-content:center}
+.modes button{padding:6px 10px;font-size:11.5px}
+.previewrow{min-height:220px}
+.stage{min-height:220px}
+.transport{gap:8px;padding:8px 10px;flex-wrap:wrap}
+.tcode{font-size:12px}
+.ruler{margin-inline-start:56px;font-size:9px}
+.tlabel{width:48px;flex:0 0 48px;font-size:10px}
+}
