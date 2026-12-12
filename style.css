@@ -336,7 +336,7 @@ dialog.man{width:min(620px,94vw)}
 .stage.screen-mode video{transform:none;object-fit:contain;background:#000}
 .stage .screenhint{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;color:#c9d3e0;background:radial-gradient(circle at 50% 35%,#16202b,#0a0d12)}
 .stage.screen-mode .screenhint{display:flex}
-.stage.screen-mode:not(.has-screen) .camframe{display:none}
+.stage:not(.has-screen) .camframe{display:none}
 .stage.screen-mode.has-screen .screenhint{display:none}
 .stage .screenhint b{font-size:15px}
 .stage .screenhint p{margin:0;font-size:12px;color:#93a0b1;max-width:420px;line-height:1.7}
