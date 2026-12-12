@@ -222,10 +222,7 @@ dialog input:focus{outline:none;border-color:var(--green)}
 .stage.full .fsbtn .fslabel{display:none}
 .stage.full .fsbtn.haslabel .fslabel{display:inline}
 .stage.full .fsbtn.haslabel .fsicon{display:none}
-.stage.full .silence{position:absolute;left:50%;bottom:60px;transform:translateX(-50%);max-width:min(720px,92vw);z-index:9;background:rgba(120,20,22,.95)}
 .hide{display:none !important}
-.silence{display:none;background:rgba(120,20,22,.92);border:1px solid #ff5a5c;color:#ffe3e3;font-size:11.5px;padding:7px 12px;border-radius:10px;text-align:center;line-height:1.5}
-.silence.show{display:block}
 .cbtn.playing{border-color:var(--green);background:#12261d}
 .cbtn.playing .sq{background:var(--green)}
 .waysel{flex:1;background:var(--panel2);border:1px solid #222a36;border-radius:8px;color:var(--txt);font-family:inherit;font-size:11px;padding:6px 8px}
